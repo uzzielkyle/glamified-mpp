@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Answer history · Jaja’s Practice Room</title><link rel="stylesheet" href="style.css"></head>
+<body><header><div class="brand"><span class="seal" aria-hidden="true">J</span> Jaja’s Practice Room</div><nav><a href="./">Practice</a><a href="history.html" aria-current="page">Answer history</a></nav></header>
+<main class="archive"><div class="intro"><h1>Answer <em>history</em></h1><p>Revisit the questions you answered and listen to your recordings.</p></div>
+<section class="filters" aria-label="Filter and group answers">
+<label>Find a question<input type="search" id="query" placeholder="Search questions"></label>
+<label>Section<select id="category"><option value="">All sections</option></select></label>
+<label>Language<select id="language"><option value="">Both languages</option><option value="en">English</option><option value="fil">Filipino</option></select></label>
+<label>Audio<select id="audioFilter"><option value="">All answers</option><option value="yes">With recording</option><option value="no">Without recording</option></select></label>
+<label>Group by<select id="group"><option value="day">Date</option><option value="section">Section</option><option value="language">Language</option><option value="none">No grouping</option></select></label></section>
+<p id="summary" role="status">Loading answers…</p><div id="entries"></div><p class="localnote">History is saved in this browser. Download audio to keep a separate copy.</p></main>
+<script src="audio.js"></script><script src="keywords.js"></script><script src="history.js"></script></body></html>
