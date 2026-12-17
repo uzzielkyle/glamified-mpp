@@ -3,8 +3,9 @@ import { Mic, RotateCcw, Search, SkipForward, Square, Volume2, VolumeX } from 'l
 import { toast } from 'solid-sonner';
 import * as store from '~/lib/store';
 import * as voice from '~/lib/speech';
+import { canSpeak, chosenVoice } from '~/lib/voices';
 import { bowlSVG, playDraw, unfoldCard } from '~/lib/bowl';
-import { isRecording, saveAnswer, startRecording, stopRecording } from '~/lib/answers';
+import { isRecording, startRecording, stopRecording } from '~/lib/answers';
 import { chime } from '~/lib/chime';
 import type { Question } from '~/lib/questions';
 import { Badge } from '~/components/ui/badge';
@@ -36,10 +37,9 @@ export default function Practice(props: { openBank: (section?: string) => void; 
   const [now, setNow] = createSignal(Date.now());
   const [recording, setRecording] = createSignal(false);
   const [prepDone, setPrepDone] = createSignal(false);
-  const [voiceObj, setVoiceObj] = createSignal<SpeechSynthesisVoice | null>(null);
 
   let bowlEl!: HTMLButtonElement, slipEl!: HTMLDivElement, cardEl!: HTMLDivElement;
-  let ticker = 0, round = 0, answerStarted = 0;
+  let ticker = 0, round = 0;
 
   // ---- Pool ----------------------------------------------------------------
   const pool = createMemo(() => store.questions().filter(q => store.isPicked(q.section)));
@@ -74,7 +74,6 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     voice.cancel();
     setPrepDone(false);
     setPhase(next);
-    if (next === 'answer') answerStarted = Date.now();
     const secs = next === 'prep' ? S.research : S.answer;
     setDuration(secs);
     if (!secs) return;
@@ -87,7 +86,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
   async function readQuestion() {
     const q = current();
     if (!q) return;
-    const result = await voice.speak(q.text, { voice: voiceObj(), rate: S.rate, repeat: S.repeat, onWord: setSpokenAt });
+    const result = await voice.speak(q.text, { voice: chosenVoice(), rate: S.rate, repeat: S.repeat, onWord: setSpokenAt });
     if (result !== 'done' && result !== 'cancelled') notify(result, 'error');
   }
 
@@ -120,7 +119,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     await playDraw(bowlEl, slipEl);
     if (id !== round) return;
 
-    if (S.mode === 'listen') {
+    if (S.mode === 'listen' && canSpeak()) {
       setPhase('narrating');
       queueMicrotask(() => unfoldCard(cardEl));
       await readQuestion();
@@ -152,26 +151,19 @@ export default function Practice(props: { openBank: (section?: string) => void; 
 
   async function leave(action: 'finish' | 'stop' | 'skip' | 'refill') {
     if (phase() === 'finishing') return;
-    const answering = phase() === 'answer';
     clearInterval(ticker);
     voice.cancel();
     round++;
     setPhase('finishing');
-    const q = current();
     let message = '';
+    // Only recorded answers are saved; History is for listening back.
     if (isRecording()) message = await stopRecording();
-    else if (answering && q) {
-      message = await saveAnswer({
-        id: crypto.randomUUID(), qid: q.id, question: q.text, section: store.categoryName(q.section),
-        date: answerStarted, seconds: Math.round((Date.now() - answerStarted) / 1000),
-      });
-    }
     setRecording(false);
     if (action === 'refill') store.refill(pool().map(x => x.id));
     setPhase('ready');
     setCurrent(null);
     setSpokenAt(-1);
-    notify(message || (action === 'refill' ? 'Every slip is back in the bowl.' : ''), /unavailable|No audio/.test(message) ? 'error' : 'info');
+    notify(message || (action === 'refill' ? 'Every slip is back in the bowl.' : ''), /unavailable|nothing was saved/.test(message) ? 'error' : 'info');
     if (action === 'skip') draw();
   }
 
@@ -339,7 +331,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
                   </div>
 
                   <div class="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
-                    <Show when={['prep', 'narrating'].includes(phase())}>
+                    <Show when={['prep', 'narrating'].includes(phase()) && canSpeak()}>
                       <Button variant="outline" size="sm" class="rounded-full" onClick={() => (phase() === 'narrating' ? voice.cancel() : readQuestion())}>
                         {phase() === 'narrating' ? <VolumeX /> : <Volume2 />}
                         {phase() === 'narrating' ? 'Stop reading' : 'Read aloud'}
@@ -378,7 +370,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
         </Card>
       </section>
 
-      <Settings phase={phase()} notify={notify} onPoolChange={reset} onVoice={setVoiceObj} />
+      <Settings phase={phase()} notify={notify} onPoolChange={reset} />
     </main>
   );
 }

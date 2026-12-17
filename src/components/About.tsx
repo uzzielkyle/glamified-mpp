@@ -24,6 +24,15 @@ const DEVELOPER = {
 
 const CHANGELOG = [
   {
+    version: '2.2.0', date: 'December 2026', items: [
+      'New fonts: Bodoni Moda, Cormorant Garamond and Jost',
+      'Minimize the category picker',
+      'Rate each recording and note what went well and what to improve',
+      'History now keeps recorded answers only',
+      '“Hear it” turns off on devices without a speech voice',
+    ],
+  },
+  {
     version: '2.1.0', date: 'December 2026', items: [
       'New name: Glamified MPP',
       'Category buttons: pick any mix of categories for the bowl',
@@ -48,7 +57,7 @@ const FEATURES: { icon: () => JSX.Element; title: string; text: string }[] = [
   { icon: () => <Volume2 />, title: 'Voice reader', text: 'Hear the question like on stage' },
   { icon: () => <Clock />, title: 'Timers', text: 'Research and answer countdowns' },
   { icon: () => <Mic />, title: 'Recording', text: 'Listen back to your answers' },
-  { icon: () => <HistoryIcon />, title: 'History', text: 'Every answer, searchable' },
+  { icon: () => <HistoryIcon />, title: 'Self-review', text: 'Rate recordings, note what to improve' },
   { icon: () => <WifiOff />, title: 'Works offline', text: 'Install it and practise anywhere' },
   { icon: () => <Moon />, title: 'Light & dark', text: 'Follows your device' },
 ];
@@ -93,7 +102,6 @@ export default function About() {
       voices,
       used: estimate?.usage ?? null,
       quota: estimate?.quota ?? null,
-      answers: answers.length,
       recordings: answers.filter(a => a.blob).length,
       offline: Boolean(navigator.serviceWorker?.controller),
     };
@@ -151,12 +159,12 @@ export default function About() {
         {/* Quick numbers */}
         <Tile class="md:col-span-2">
           <BookOpen class="size-5 text-gold" />
-          <div class="mt-3 font-display text-4xl font-semibold lining-nums tabular-nums">{store.questions().length}</div>
+          <div class="mt-3 font-sans text-4xl font-light tabular-nums">{store.questions().length}</div>
           <div class="text-sm text-muted-foreground">questions in the bank</div>
         </Tile>
         <Tile class="md:col-span-2">
           <FolderOpen class="size-5 text-gold" />
-          <div class="mt-3 font-display text-4xl font-semibold lining-nums tabular-nums">{store.categories().length}</div>
+          <div class="mt-3 font-sans text-4xl font-light tabular-nums">{store.categories().length}</div>
           <div class="text-sm text-muted-foreground">categories to choose from</div>
         </Tile>
 
@@ -197,7 +205,7 @@ export default function About() {
                   <Status ok={voice.supported && d().voices.length > 0}
                     label={!voice.supported ? 'Voice reading not supported' : d().voices.length ? `${d().voices.length} English voice${d().voices.length === 1 ? '' : 's'} found` : 'No English voice installed'}
                     detail={best() ? `Best: ${voice.voiceLabel(best())}` : undefined} />
-                  <Status ok={true} label={`${d().answers} answer${d().answers === 1 ? '' : 's'} saved · ${d().recordings} recorded`}
+                  <Status ok={true} label={`${d().recordings} recording${d().recordings === 1 ? '' : 's'} saved`}
                     detail={d().used !== null ? `Using ${formatBytes(d().used!)} of storage${d().quota ? ` (of ${formatBytes(d().quota!)} available)` : ''}` : undefined} />
                 </ul>
                 <Show when={canInstall() && !isInstalled()}>

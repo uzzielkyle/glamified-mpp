@@ -4,7 +4,17 @@
 const DB_NAME = 'jaja-answers';   // kept from v1 so existing history stays
 const STORE = 'clips';
 
-export interface Answer { id: string; qid?: string; question: string; section?: string; date: number; seconds?: number; blob?: Blob; language?: string }
+export interface Review {
+  rating?: number;      // 1–5, the candidate's own score
+  well?: string;        // what went well
+  improve?: string;     // what to improve next time
+  updated?: number;
+}
+
+export interface Answer {
+  id: string; qid?: string; question: string; section?: string; date: number; seconds?: number;
+  blob?: Blob; language?: string; review?: Review;
+}
 
 function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -28,6 +38,18 @@ async function withStore<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) =>
 }
 
 export const allAnswers = async () => (await withStore<Answer[]>('readonly', s => s.getAll())).sort((a, b) => b.date - a.date);
+/** Answers that have a recording. Only those appear in History. */
+export const recordedAnswers = async () => (await allAnswers()).filter(a => a.blob);
+
+/** Save the candidate's notes and rating on an answer. */
+export async function updateReview(id: string, review: Review) {
+  const current = await withStore<Answer | undefined>('readonly', s => s.get(id));
+  if (!current) throw new Error('Answer not found');
+  const next: Answer = { ...current, review: { ...review, updated: Date.now() } };
+  await withStore('readwrite', s => s.put(next));
+  return next;
+}
+
 export const deleteAnswer = (id: string) => withStore('readwrite', s => s.delete(id));
 
 /** Save an answer. Returns a status message for the person. */
@@ -82,9 +104,10 @@ export async function startRecording(meta: Omit<Answer, 'id' | 'date'>, stillWan
   recorder.onstop = async () => {
     release();
     const answer: Answer = { ...meta, id: crypto.randomUUID(), date: started, seconds: Math.round((Date.now() - started) / 1000) };
-    if (chunks.length) answer.blob = new Blob(chunks, { type: recorder.mimeType || chunks[0].type });
-    const msg = await saveAnswer(answer);
-    resolveResult(chunks.length ? msg : 'No audio was captured. ' + msg);
+    // Only answers with audio go to History.
+    if (!chunks.length) { resolveResult('No audio was captured, so nothing was saved.'); return; }
+    answer.blob = new Blob(chunks, { type: recorder.mimeType || chunks[0].type });
+    resolveResult(await saveAnswer(answer));
   };
   recorder.start(250);
   capture = { recorder, result };

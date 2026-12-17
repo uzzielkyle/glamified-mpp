@@ -1,7 +1,8 @@
-import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { createSignal, Show } from 'solid-js';
 import { ChevronDown, Play } from 'lucide-solid';
 import * as store from '~/lib/store';
 import * as voice from '~/lib/speech';
+import { canSpeak, chosenVoice, voices, voicesLoaded as loaded } from '~/lib/voices';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
@@ -41,21 +42,10 @@ export default function Settings(props: {
   phase: Phase;
   notify: (s: string, kind?: 'info' | 'error') => void;
   onPoolChange: () => void;
-  onVoice: (v: SpeechSynthesisVoice | null) => void;
 }) {
-  const [voices, setVoices] = createSignal<SpeechSynthesisVoice[]>([]);
-  const [loaded, setLoaded] = createSignal(false);
   const [voiceOpen, setVoiceOpen] = createSignal(false);
   const locked = () => props.phase !== 'ready';
-  const chosen = () => voices().find(v => v.voiceURI === S.voice) ?? voices()[0] ?? null;
-
-  onMount(() => {
-    const refresh = () => setVoices(voice.englishVoices());
-    voice.voicesReady().then(() => { refresh(); setLoaded(true); });
-    window.speechSynthesis?.addEventListener('voiceschanged', refresh);
-    onCleanup(() => window.speechSynthesis?.removeEventListener('voiceschanged', refresh));
-  });
-  createEffect(() => props.onVoice(chosen()));
+  const chosen = chosenVoice;
 
   const voiceSummary = () => !voice.supported ? 'Not supported' : voices().length ? voice.voiceLabel(chosen()) : loaded() ? 'None installed' : 'Loading…';
   const voiceHint = () => !voice.supported
@@ -95,11 +85,14 @@ export default function Settings(props: {
       <CardContent class="grid gap-5">
         <div class="grid gap-2">
           <FieldLabel>How the question arrives</FieldLabel>
-          <ToggleGroup class="grid grid-cols-2 rounded-md border bg-muted/50 p-1" value={S.mode}
+          <ToggleGroup class="grid grid-cols-2 rounded-md border bg-muted/50 p-1" value={canSpeak() ? S.mode : 'read'}
             onChange={v => v && store.setSetting('mode', v as 'read' | 'listen')}>
             <ToggleGroupItem value="read" class="h-8 data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-sm">Read it</ToggleGroupItem>
-            <ToggleGroupItem value="listen" class="h-8 data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-sm">Hear it</ToggleGroupItem>
+            <ToggleGroupItem value="listen" disabled={!canSpeak()} class="h-8 disabled:cursor-not-allowed disabled:opacity-50 data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-sm">Hear it</ToggleGroupItem>
           </ToggleGroup>
+          <Show when={!canSpeak()}>
+            <p class="text-xs text-muted-foreground">“Hear it” needs a speech voice, and this device has none for English.</p>
+          </Show>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -147,7 +140,7 @@ export default function Settings(props: {
 
         <div class="grid gap-3">
           <Toggle label="Keyword cues" description="Hints shown under the question." checked={S.keywords} onChange={v => store.setSetting('keywords', v)} />
-          <Toggle label="Record my answers" description="Saved to History on this device." checked={S.record}
+          <Toggle label="Record my answers" description="Needed to save answers to History." checked={S.record}
             disabled={!['ready', 'prep'].includes(props.phase)} onChange={v => store.setSetting('record', v)} />
           <Show when={motionOK}>
             <Toggle label="Shake to draw" checked={S.shake} onChange={setShake} />
