@@ -2,7 +2,7 @@
 
 Pageant Q&A practice that runs entirely offline. Draw a question from the bowl, think it through, then take the floor.
 
-Built with [Solid](https://www.solidjs.com/) + Vite + TypeScript, installed as a PWA.
+Built with [Solid](https://www.solidjs.com/), [solid-ui](https://www.solid-ui.com/) (shadcn/ui for Solid, on Kobalte) and Tailwind CSS v4. Vite + TypeScript, installed as a PWA.
 
 ## Develop
 
@@ -33,6 +33,14 @@ After the first visit, everything is cached: the app, fonts and all 120 question
 | Answer history + recording (IndexedDB) | `src/lib/answers.ts` |
 | Crystal bowl SVG and animations | `src/lib/bowl.ts` |
 | Practice stage and round flow | `src/components/Practice.tsx` |
+| Design tokens (light + dark) | `src/styles.css` |
+| solid-ui components | `src/components/ui/` |
+
+## Design system
+
+Colours, radius and fonts are CSS variables in `src/styles.css`, using shadcn/ui's semantic names (`background`, `primary`, `muted`, `accent`, `border`, `ring`…) plus three brand tokens: `gold` (champagne accent), `blush` and the `bowl-*` set for the illustration. Change a token once and both the components and the bowl follow. Dark mode is the `.dark` class; the header menu switches Light / Dark / Match device.
+
+Components in `src/components/ui/` are copied from solid-ui's Solid 1.x release and are yours to edit, as with shadcn/ui.
 
 **Voice.** Questions are read with the device’s own speech engine. The reader ranks installed English voices and picks the most natural one (Google, Microsoft Natural, Apple Enhanced). It can be changed under *Voice* in the settings. Chrome’s Google voices need a connection; offline, the device’s local voices are used.
 

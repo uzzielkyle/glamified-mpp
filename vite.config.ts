@@ -1,11 +1,15 @@
+import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import solid from 'vite-plugin-solid';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: './',
+  resolve: { alias: { '~': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [
     solid(),
+    tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
@@ -14,8 +18,8 @@ export default defineConfig({
         name: 'Jaja’s Practice Room',
         short_name: 'Practice Room',
         description: 'Pageant Q&A practice: draw a question, think it through, take the floor.',
-        theme_color: '#160b22',
-        background_color: '#160b22',
+        theme_color: '#faf7f2',
+        background_color: '#faf7f2',
         display: 'standalone',
         orientation: 'any',
         start_url: './',

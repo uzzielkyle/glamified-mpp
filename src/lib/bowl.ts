@@ -20,13 +20,13 @@ function halfWidth(y: number) {
   return RX * Math.sqrt(1 - t * t) - 14;
 }
 
-const PAPERS: [string, string][] = [['#fffaf0', '#efe0c2'], ['#fff6f8', '#f1cfd8'], ['#fdf1d2', '#e8cf95'], ['#fffaf0', '#e9dcc4']];
+const PAPERS: [string, string][] = [['#fffdf8', '#efe6d6'], ['#fff8f8', '#f0dcdf'], ['#fdf6e6', '#eadbb7'], ['#fffdf8', '#e9e1d3']];
 
 function slip(x: number, y: number, rot: number, scale: number, paper: number) {
   const [light, shade] = PAPERS[paper];
   return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)}) scale(${scale.toFixed(2)})">
-<path d="M-17 -8 L16 -10 L17 0 L-16 2Z" fill="${light}" stroke="#b6955e" stroke-width=".7"/>
-<path d="M-16 2 L17 0 L15 9 L-17 10Z" fill="${shade}" stroke="#b6955e" stroke-width=".7"/>
+<path d="M-17 -8 L16 -10 L17 0 L-16 2Z" fill="${light}" stroke="#b9a37f" stroke-width=".6"/>
+<path d="M-16 2 L17 0 L15 9 L-17 10Z" fill="${shade}" stroke="#b9a37f" stroke-width=".6"/>
 <path d="M-16 2 L17 0" stroke="#fff" stroke-opacity=".8" stroke-width=".8"/></g>`;
 }
 
@@ -53,56 +53,40 @@ function slips() {
   return [...out, ...top].map(x => x[1]).join('');
 }
 
-function facets() {
-  const lines: string[] = [];
-  for (const t of [-0.82, -0.55, -0.27, 0, 0.27, 0.55, 0.82]) {
-    const x1 = CX + RX * t, y1 = RIM_Y + RY * Math.sqrt(1 - t * t);
-    lines.push(`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${(CX + RX * 0.98 * t).toFixed(1)} 200 ${(CX + 62 * t).toFixed(1)} ${BOTTOM - 4}"/>`);
-  }
-  return lines.join('');
-}
+// Colours come from CSS variables (see styles.css), so the bowl follows
+// light and dark mode.
+const v = (name: string, opacity = 1) => `style="stop-color:var(--${name});stop-opacity:${opacity}"`;
 
 export function bowlSVG() {
-  return `<svg class="bowl-svg" viewBox="0 0 400 330" role="img" aria-label="Crystal bowl filled with folded question slips">
+  return `<svg viewBox="0 0 400 330" role="img" aria-label="Glass bowl filled with folded question slips">
 <defs>
-  <radialGradient id="bShadow"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-  <radialGradient id="bGlow" cx=".5" cy=".75" r=".6"><stop offset="0" stop-color="#ffe7a8" stop-opacity=".35"/><stop offset="1" stop-color="#ffe7a8" stop-opacity="0"/></radialGradient>
-  <linearGradient id="bInner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2147" stop-opacity=".55"/><stop offset="1" stop-color="#7a5470" stop-opacity=".35"/></linearGradient>
+  <radialGradient id="bShadow"><stop offset="0" ${v('bowl-shadow')}/><stop offset="1" ${v('bowl-shadow', 0)}/></radialGradient>
   <linearGradient id="bGlass" x1="0" x2="1">
-    <stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".14" stop-color="#fff" stop-opacity=".12"/>
-    <stop offset=".5" stop-color="#fff" stop-opacity=".03"/><stop offset=".84" stop-color="#fff" stop-opacity=".1"/>
-    <stop offset="1" stop-color="#fff" stop-opacity=".38"/></linearGradient>
-  <linearGradient id="bGlassV" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#ffd9e4" stop-opacity="0"/><stop offset="1" stop-color="#ffd9e4" stop-opacity=".22"/></linearGradient>
-  <linearGradient id="bGold" x1="0" x2="1"><stop offset="0" stop-color="#9c7330"/><stop offset=".3" stop-color="#f7e09a"/><stop offset=".55" stop-color="#c99a45"/><stop offset=".8" stop-color="#fff0bf"/><stop offset="1" stop-color="#9c7330"/></linearGradient>
+    <stop offset="0" ${v('bowl-shine', .5)}/><stop offset=".15" ${v('bowl-shine', .12)}/>
+    <stop offset=".5" ${v('bowl-shine', .02)}/><stop offset=".85" ${v('bowl-shine', .1)}/>
+    <stop offset="1" ${v('bowl-shine', .45)}/></linearGradient>
+  <linearGradient id="bGold" x1="0" x2="1"><stop offset="0" ${v('bowl-edge')}/><stop offset=".35" ${v('gold')}/><stop offset=".7" ${v('gold-soft')}/><stop offset="1" ${v('bowl-edge')}/></linearGradient>
   <clipPath id="bInside"><path d="${INSIDE}"/></clipPath>
   <clipPath id="bFront"><path d="${FRONT}"/></clipPath>
   <filter id="bSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
 </defs>
-<ellipse cx="${CX}" cy="306" rx="160" ry="16" fill="url(#bShadow)"/>
-<g class="bowl-base">
-  <path d="M182 258 C186 272 186 280 172 290 L228 290 C214 280 214 272 218 258Z" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-opacity=".45"/>
-  <ellipse cx="${CX}" cy="293" rx="72" ry="13" fill="#fff" fill-opacity=".14" stroke="url(#bGold)" stroke-width="2.5"/>
-  <ellipse cx="${CX}" cy="290" rx="60" ry="8" fill="none" stroke="#fff" stroke-opacity=".35"/>
+<ellipse cx="${CX}" cy="304" rx="150" ry="14" fill="url(#bShadow)"/>
+<g>
+  <path d="M182 258 C186 272 186 280 172 290 L228 290 C214 280 214 272 218 258Z" style="fill:var(--bowl-glass);stroke:var(--bowl-edge)" stroke-width="1"/>
+  <ellipse cx="${CX}" cy="293" rx="70" ry="12" style="fill:var(--bowl-glass)" stroke="url(#bGold)" stroke-width="2"/>
 </g>
-<g class="bowl-body">
-  <path d="${INSIDE}" fill="url(#bInner)"/>
-  <path d="${BACK_RIM}" fill="none" stroke="url(#bGold)" stroke-width="2" opacity=".75"/>
+<g>
+  <path d="${INSIDE}" style="fill:var(--bowl-inner)" opacity=".9"/>
+  <path d="${BACK_RIM}" fill="none" style="stroke:var(--bowl-edge)" stroke-width="1.5" opacity=".7"/>
   <g class="bowl-slips" clip-path="url(#bInside)">${slips()}</g>
   <path d="${FRONT}" fill="url(#bGlass)"/>
-  <path d="${FRONT}" fill="url(#bGlassV)"/>
-  <g fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.2">${facets()}</g>
-  <g clip-path="url(#bFront)">
-  <path d="M70 128 C66 170 86 216 124 244" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="7" stroke-linecap="round" filter="url(#bSoft)"/>
-  <path d="M74 134 C72 166 86 200 108 224" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2" stroke-linecap="round"/>
-  <path d="M336 140 C334 170 322 196 304 214" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-linecap="round" filter="url(#bSoft)"/>
+  <g clip-path="url(#bFront)" fill="none" stroke-linecap="round">
+    <path d="M70 128 C66 170 86 216 124 244" style="stroke:var(--bowl-shine)" stroke-opacity=".7" stroke-width="7" filter="url(#bSoft)"/>
+    <path d="M74 134 C72 166 86 200 108 224" style="stroke:var(--bowl-shine)" stroke-width="1.6"/>
+    <path d="M336 140 C334 170 322 196 304 214" style="stroke:var(--bowl-shine)" stroke-opacity=".45" stroke-width="5" filter="url(#bSoft)"/>
   </g>
-  <path d="${FRONT}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>
-  <path d="${FRONT_RIM}" fill="none" stroke="url(#bGold)" stroke-width="5" stroke-linecap="round"/>
-  <path d="${FRONT_RIM}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1" transform="translate(0 -2)"/>
-  <g class="glints" fill="#fff">
-    <path d="M118 128 l3 -9 3 9 9 3 -9 3 -3 9 -3 -9 -9 -3z"/>
-    <path d="M300 122 l2 -6 2 6 6 2 -6 2 -2 6 -2 -6 -6 -2z"/>
-  </g>
+  <path d="${FRONT}" fill="none" style="stroke:var(--bowl-edge)" stroke-width="1.2"/>
+  <path d="${FRONT_RIM}" fill="none" stroke="url(#bGold)" stroke-width="4" stroke-linecap="round"/>
 </g>
 </svg>`;
 }

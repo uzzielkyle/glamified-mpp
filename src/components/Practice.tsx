@@ -1,10 +1,17 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import * as store from '../lib/store';
-import * as voice from '../lib/speech';
-import { bowlSVG, playDraw, unfoldCard } from '../lib/bowl';
-import { isRecording, saveAnswer, startRecording, stopRecording } from '../lib/answers';
-import { chime } from '../lib/chime';
-import type { Question } from '../lib/questions';
+import { createMemo, createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { Mic, RotateCcw, Search, SkipForward, Square, Volume2, VolumeX } from 'lucide-solid';
+import { toast } from 'solid-sonner';
+import * as store from '~/lib/store';
+import * as voice from '~/lib/speech';
+import { bowlSVG, playDraw, unfoldCard } from '~/lib/bowl';
+import { isRecording, saveAnswer, startRecording, stopRecording } from '~/lib/answers';
+import { chime } from '~/lib/chime';
+import type { Question } from '~/lib/questions';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import { Card } from '~/components/ui/card';
+import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip';
+import { cn } from '~/lib/utils';
 import Settings from './Settings';
 
 export type Phase = 'ready' | 'drawing' | 'narrating' | 'prep' | 'mic' | 'answer' | 'finishing';
@@ -12,19 +19,26 @@ export type Phase = 'ready' | 'drawing' | 'narrating' | 'prep' | 'mic' | 'answer
 const RING = 2 * Math.PI * 44;
 const S = store.settings;
 
+/** Show a status message as a toast. Errors stay a little longer. */
+function notify(message: string, kind: 'info' | 'error' = 'info') {
+  if (!message) return;
+  if (kind === 'error') toast.error(message, { duration: 7000 });
+  else toast(message);
+}
+
 export default function Practice(props: { openBank: (section?: string) => void; bankOpen: () => boolean }) {
   const [phase, setPhase] = createSignal<Phase>('ready');
   const [current, setCurrent] = createSignal<Question | null>(null);
-  const [notice, setNotice] = createSignal('');
   const [spokenAt, setSpokenAt] = createSignal(-1);
   const [deadline, setDeadline] = createSignal(0);
   const [duration, setDuration] = createSignal(0);
   const [now, setNow] = createSignal(Date.now());
   const [recording, setRecording] = createSignal(false);
+  const [prepDone, setPrepDone] = createSignal(false);
   const [voiceObj, setVoiceObj] = createSignal<SpeechSynthesisVoice | null>(null);
 
-  let bowlEl!: HTMLButtonElement, slipEl!: HTMLDivElement, cardEl!: HTMLElement;
-  let ticker = 0, round = 0, answerStarted = 0, prepDone = false;
+  let bowlEl!: HTMLButtonElement, slipEl!: HTMLDivElement, cardEl!: HTMLDivElement;
+  let ticker = 0, round = 0, answerStarted = 0;
 
   // ---- Pool ----------------------------------------------------------------
   const pool = createMemo(() => store.questions().filter(q => S.section === 'all' || q.section === S.section));
@@ -42,8 +56,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
   const ringOffset = () => {
     if (phase() === 'narrating') return RING;
     if (!duration()) return 0;
-    const f = Math.max(0, Math.min(1, msLeft() / (duration() * 1000)));
-    return RING * (1 - f);
+    return RING * (1 - Math.max(0, Math.min(1, msLeft() / (duration() * 1000))));
   };
   const urgent = () => phase() === 'answer' && duration() > 0 && secsLeft() <= 10;
 
@@ -51,14 +64,14 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     setNow(Date.now());
     if (msLeft() > 0) return;
     clearInterval(ticker);
-    if (phase() === 'prep') { prepDone = true; chime(660); setNow(Date.now()); }
+    if (phase() === 'prep') { setPrepDone(true); chime(660); }
     else if (phase() === 'answer') { chime(880); leave('finish'); }
   }
 
   function startPhase(next: 'prep' | 'answer') {
     clearInterval(ticker);
     voice.cancel();
-    prepDone = false;
+    setPrepDone(false);
     setPhase(next);
     if (next === 'answer') answerStarted = Date.now();
     const secs = next === 'prep' ? S.research : S.answer;
@@ -74,7 +87,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     const q = current();
     if (!q) return;
     const result = await voice.speak(q.text, { voice: voiceObj(), rate: S.rate, repeat: S.repeat, onWord: setSpokenAt });
-    if (result !== 'done' && result !== 'cancelled') setNotice(result);
+    if (result !== 'done' && result !== 'cancelled') notify(result, 'error');
   }
 
   const words = createMemo(() => [...(current()?.text ?? '').matchAll(/\S+/g)].map(m => ({ w: m[0], at: m.index! })));
@@ -96,7 +109,6 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     const q = options[Math.floor(Math.random() * options.length)];
     store.markUsed(q.id);
     setCurrent(q);
-    setNotice('');
     setPhase('drawing');
     const id = ++round;
 
@@ -127,7 +139,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
       if (ok) { setRecording(true); startPhase('answer'); }
     } catch {
       if (id !== round) return;
-      setNotice('The microphone didn’t start. Allow it in the browser, or turn off “Record my answers”.');
+      notify('The microphone didn’t start. Allow it in the browser, or turn off “Record my answers”.', 'error');
       setPhase('prep');
       if (duration() && deadline() > Date.now()) { tick(); ticker = window.setInterval(tick, 200); }
     }
@@ -154,11 +166,11 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     setPhase('ready');
     setCurrent(null);
     setSpokenAt(-1);
-    setNotice(message || (action === 'refill' ? 'Every slip is back in the bowl.' : ''));
+    notify(message || (action === 'refill' ? 'Every slip is back in the bowl.' : ''), /unavailable|No audio/.test(message) ? 'error' : 'info');
     if (action === 'skip') draw();
   }
 
-  /** Called when settings that change the pool are edited. */
+  /** Settings that change the pool end the current round. */
   function reset() {
     round++;
     clearInterval(ticker);
@@ -179,38 +191,37 @@ export default function Practice(props: { openBank: (section?: string) => void; 
   }
 
   function refill() {
-    if (phase() === 'ready') { store.refill(pool().map(q => q.id)); setNotice('Every slip is back in the bowl.'); }
+    if (phase() === 'ready') { store.refill(pool().map(q => q.id)); notify('Every slip is back in the bowl.'); }
     else leave('refill');
   }
 
   // ---- Labels --------------------------------------------------------------
   const label = () => ({
-    ready: remaining().length ? 'Shake the bowl' : pool().length ? 'Refill & shake' : 'Add questions',
-    drawing: 'Drawing a slip…',
+    ready: remaining().length ? 'Draw a question' : pool().length ? 'Refill & draw' : 'Add questions',
+    drawing: 'Drawing…',
     narrating: 'Skip the reading',
     prep: 'Start my answer',
-    mic: 'Waiting for the microphone…',
+    mic: 'Waiting for microphone…',
     answer: recording() ? 'Finish & save' : 'Finish answer',
     finishing: 'Saving…',
   })[phase()];
 
-  const caption = () => {
-    now();   // re-evaluate when the clock ticks
-    return ({
-      ready: 'Tap the bowl or the button to draw a question.',
-      drawing: 'Picking one slip…',
-      narrating: 'Listen closely, just like on stage.',
-      prep: prepDone ? 'Research time is up. Start your answer when ready.' : 'Think it through. Start when you’re ready.',
-      mic: 'Allow the microphone to record your answer.',
-      answer: recording() ? 'Recording · the floor is yours, Jaja.' : 'The floor is yours, Jaja.',
-      finishing: 'Saving your answer on this device.',
-    })[phase()];
-  };
+  const caption = () => ({
+    ready: 'Tap the bowl or press Space.',
+    drawing: 'Picking one slip…',
+    narrating: 'Listen closely, just like on stage.',
+    prep: prepDone() ? 'Research time is up. Begin when you’re ready.' : 'Gather your thoughts, then take the floor.',
+    mic: 'Allow the microphone to record your answer.',
+    answer: recording() ? 'Recording. The floor is yours, Jaja.' : 'The floor is yours, Jaja.',
+    finishing: 'Saving on this device…',
+  })[phase()];
 
-  const badge = () => {
-    now();
-    return ({ narrating: 'Your question', prep: prepDone ? 'Time to answer' : 'Research', mic: 'Microphone', answer: recording() ? '● Recording' : 'Answer' } as Record<string, string>)[phase()] ?? '';
-  };
+  const phaseLabel = () => ({
+    narrating: 'Your question',
+    prep: prepDone() ? 'Time to answer' : 'Research',
+    mic: 'Microphone',
+    answer: recording() ? 'Recording' : 'Answer',
+  } as Record<string, string>)[phase()] ?? '';
 
   const inRound = () => ['narrating', 'prep', 'mic', 'answer'].includes(phase());
   const showCard = () => !['ready', 'drawing'].includes(phase());
@@ -218,7 +229,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
   // ---- Keyboard + shake ----------------------------------------------------
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (props.bankOpen() || (e.target as HTMLElement).closest('input, textarea, select, button, a, summary')) return;
+      if (props.bankOpen() || (e.target as HTMLElement).closest('input, textarea, select, button, a, [role=menu], [role=listbox]')) return;
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); primary(); }
     };
     let last: { x: number; y: number; z: number } | null = null, lastShake = 0;
@@ -243,93 +254,125 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     });
   });
 
+  const IconAction = (p: { label: string; disabled: boolean; onClick: () => void; children: JSX.Element }) => (
+    <Tooltip openDelay={300}>
+      <TooltipTrigger as={Button<'button'>} variant="ghost" size="icon" class="size-9 rounded-full text-muted-foreground hover:text-foreground"
+        aria-label={p.label} disabled={p.disabled} onClick={p.onClick}>
+        {p.children}
+      </TooltipTrigger>
+      <TooltipContent>{p.label}</TooltipContent>
+    </Tooltip>
+  );
+
   return (
-    <main class="practice">
-      <section class="stage" data-state={phase()} classList={{ spotlight: phase() === 'answer' }} aria-label="Question stage">
-        <div class="curtain left" aria-hidden="true" />
-        <div class="curtain right" aria-hidden="true" />
-        <div class="valance" aria-hidden="true" />
-        <div class="beam one" aria-hidden="true" />
-        <div class="beam two" aria-hidden="true" />
-        <div class="sparkles" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
-
-        <div class="stage-top">
-          <span class="pill">{remaining().length} of {pool().length} slips left</span>
-          <div class="iconbar" role="group" aria-label="Round controls">
-            <button type="button" title="Skip to a new question" aria-label="Skip to a new question" disabled={!inRound()} onClick={() => leave('skip')}>
-              <svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM18 5v14" /></svg>
-            </button>
-            <button type="button" title="End this round" aria-label="End this round" disabled={!inRound()} onClick={() => leave('stop')}>
-              <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
-            </button>
-            <button type="button" title="Put every slip back in the bowl" aria-label="Put every slip back in the bowl"
-              disabled={['finishing', 'drawing'].includes(phase()) || remaining().length === pool().length} onClick={refill}>
-              <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5" /></svg>
-            </button>
-          </div>
+    <main class="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <section class="min-w-0">
+        <div class="mb-5 sm:mb-6">
+          <p class="text-xs font-medium uppercase tracking-[0.2em] text-gold">Pageant Q&amp;A practice</p>
+          <h1 class="mt-1.5 font-serif text-3xl tracking-tight sm:text-4xl">Draw a question. <em class="text-muted-foreground">Take the floor.</em></h1>
         </div>
 
-        <div class="scene" hidden={showCard()}>
-          <button type="button" class="bowl" ref={bowlEl} aria-label="Draw a question from the bowl"
-            disabled={phase() !== 'ready'} onClick={draw} innerHTML={bowlSVG()} />
-          <div class="flyslip" ref={slipEl} hidden aria-hidden="true" />
-          <div class="floor" aria-hidden="true" />
-        </div>
+        <Card class="relative overflow-hidden rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_40px_-12px_rgb(60_40_20/0.18)]">
+          {/* soft champagne light behind the bowl */}
+          <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_45%,var(--accent),transparent_70%)] opacity-80" />
 
-        <article class="card" ref={cardEl} hidden={!showCard()}>
-          <div class="card-head">
-            <span class="eyebrow">{current()?.section}</span>
-            <span class="badge" classList={{ rec: recording() }} role="status">{badge()}</span>
-          </div>
-          <h2 class="question">
-            <For each={words()}>{w => (
-              <><span classList={{ now: w.at === nowWord(), spoken: nowWord() >= 0 && w.at < nowWord() }}>{w.w}</span>{' '}</>
-            )}</For>
-          </h2>
-          <Show when={S.keywords && current()}>
-            <ul class="cues" aria-label="Keyword cues">
-              <For each={store.cuesFor(current()!)}>{c => <li>{c}</li>}</For>
-            </ul>
-          </Show>
-          <div class="card-foot">
-            <div class="clock" classList={{ urgent: urgent(), idle: !duration() && phase() !== 'narrating' }}>
-              <svg viewBox="0 0 100 100" aria-hidden="true">
-                <defs><linearGradient id="ringGold" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#fff0bf" /><stop offset=".5" stop-color="#d9ab4f" /><stop offset="1" stop-color="#a8782c" /></linearGradient></defs>
-                <circle class="track" cx="50" cy="50" r="44" />
-                <circle class="arc" cx="50" cy="50" r="44" style={{ 'stroke-dasharray': `${RING}`, 'stroke-dashoffset': `${ringOffset()}` }} />
-              </svg>
-              <output>{clockText()}</output>
-            </div>
-            <div class="card-tools">
-              <Show when={['prep', 'narrating'].includes(phase())}>
-                <button type="button" class="ghost" classList={{ active: phase() === 'narrating' }}
-                  onClick={() => (phase() === 'narrating' ? voice.cancel() : readQuestion())}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
-                  {phase() === 'narrating' ? 'Stop reading' : 'Read aloud'}
-                </button>
-              </Show>
-              <Show when={phase() === 'answer' || phase() === 'mic'}>
-                <ol class="flow" aria-label="Answer flow">
-                  <li>Answer it</li><li>Why</li><li>Example</li><li>Close strong</li>
-                </ol>
-              </Show>
-              <Show when={phase() === 'prep'}>
-                <a class="ghost" target="_blank" rel="noopener noreferrer" href={'https://www.google.com/search?q=' + encodeURIComponent(current()?.text ?? '')}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
-                  Research
-                </a>
-              </Show>
+          <div class="relative flex items-center justify-between border-b px-4 py-2.5 sm:px-5">
+            <span class="text-sm text-muted-foreground">
+              <span class="font-medium text-foreground tabular-nums">{remaining().length}</span> of {pool().length} slips left
+              <Show when={S.section !== 'all'}><span class="hidden sm:inline"> · {S.section}</span></Show>
+            </span>
+            <div class="flex items-center gap-0.5" role="group" aria-label="Round controls">
+              <IconAction label="Skip to a new question" disabled={!inRound()} onClick={() => leave('skip')}><SkipForward class="size-4" /></IconAction>
+              <IconAction label="End this round" disabled={!inRound()} onClick={() => leave('stop')}><Square class="size-4" /></IconAction>
+              <IconAction label="Put every slip back" disabled={['finishing', 'drawing'].includes(phase()) || remaining().length === pool().length} onClick={refill}><RotateCcw class="size-4" /></IconAction>
             </div>
           </div>
-        </article>
 
-        <div class="stage-foot">
-          <button type="button" class="cta" disabled={['drawing', 'mic', 'finishing'].includes(phase())} onClick={primary}>{label()}</button>
-          <p class="caption">{caption()}</p>
-        </div>
+          <div class="relative grid min-h-[400px] place-items-center px-4 py-8 sm:min-h-[440px] sm:px-10">
+            <Show when={!showCard()}>
+              <div class="relative w-full max-w-[400px]">
+                <button type="button" ref={bowlEl} class="bowl w-full rounded-xl transition-transform duration-300 enabled:hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Draw a question from the bowl" disabled={phase() !== 'ready'} onClick={draw} innerHTML={bowlSVG()} />
+                <div class="flyslip" ref={slipEl} hidden aria-hidden="true" />
+              </div>
+            </Show>
+
+            <Show when={showCard()}>
+              <div ref={cardEl} class="w-full max-w-2xl origin-top">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-xs font-medium uppercase tracking-[0.18em] text-gold">{current()?.section}</span>
+                  <Badge variant={phase() === 'answer' || phase() === 'mic' ? 'default' : 'secondary'}
+                    class={cn('gap-1.5 rounded-full font-medium', recording() && 'bg-destructive text-destructive-foreground')}>
+                    <Show when={recording()}><span class="size-1.5 animate-pulse rounded-full bg-current" /></Show>
+                    {phaseLabel()}
+                  </Badge>
+                </div>
+
+                <h2 class="mt-4 text-balance font-serif text-[1.6rem] leading-snug tracking-tight sm:text-[2.1rem]">
+                  <For each={words()}>{w => (
+                    <><span class={cn('question-word', w.at === nowWord() && 'now', nowWord() >= 0 && w.at < nowWord() && 'spoken')}>{w.w}</span>{' '}</>
+                  )}</For>
+                </h2>
+
+                <Show when={S.keywords && current()}>
+                  <ul class="mt-4 flex flex-wrap gap-1.5" aria-label="Keyword cues">
+                    <For each={store.cuesFor(current()!)}>{c => (
+                      <li class="rounded-full border bg-background/60 px-2.5 py-0.5 text-xs text-muted-foreground">{c}</li>
+                    )}</For>
+                  </ul>
+                </Show>
+
+                <div class="mt-7 flex items-center gap-4 border-t pt-6 sm:gap-6">
+                  <div class={cn('relative size-16 shrink-0 sm:size-[76px]', urgent() && 'ring-urgent')}>
+                    <svg viewBox="0 0 100 100" class="size-full -rotate-90" aria-hidden="true">
+                      <circle class="ring-track" cx="50" cy="50" r="44" fill="none" stroke-width="5" />
+                      <circle class="ring-arc" cx="50" cy="50" r="44" fill="none" stroke-width="5" stroke-linecap="round"
+                        style={{ 'stroke-dasharray': `${RING}`, 'stroke-dashoffset': `${ringOffset()}`, opacity: !duration() && phase() !== 'narrating' ? 0.35 : 1 }} />
+                    </svg>
+                    <output class={cn('absolute inset-0 grid place-items-center text-base sm:text-lg font-semibold tabular-nums', urgent() && 'animate-pulse text-destructive')}>{clockText()}</output>
+                  </div>
+
+                  <div class="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
+                    <Show when={['prep', 'narrating'].includes(phase())}>
+                      <Button variant="outline" size="sm" class="rounded-full" onClick={() => (phase() === 'narrating' ? voice.cancel() : readQuestion())}>
+                        {phase() === 'narrating' ? <VolumeX /> : <Volume2 />}
+                        {phase() === 'narrating' ? 'Stop reading' : 'Read aloud'}
+                      </Button>
+                    </Show>
+                    <Show when={phase() === 'prep'}>
+                      <Button<'a'> as="a" variant="outline" size="sm" class="rounded-full" target="_blank" rel="noopener noreferrer"
+                        href={'https://www.google.com/search?q=' + encodeURIComponent(current()?.text ?? '')}>
+                        <Search /> Research
+                      </Button>
+                    </Show>
+                    <Show when={phase() === 'answer' || phase() === 'mic'}>
+                      <ol class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-muted-foreground sm:flex sm:flex-wrap sm:items-center sm:gap-x-2" aria-label="Answer flow">
+                        <For each={['Answer it', 'Why', 'Example', 'Close strong']}>{(step, i) => (
+                          <li class="flex items-center gap-2">
+                            <Show when={i() > 0}><span class="hidden text-border sm:inline" aria-hidden="true">—</span></Show>
+                            <span class="grid size-5 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-secondary-foreground">{i() + 1}</span>
+                            {step}
+                          </li>
+                        )}</For>
+                      </ol>
+                    </Show>
+                  </div>
+                </div>
+              </div>
+            </Show>
+          </div>
+
+          <div class="relative flex flex-col items-center gap-2 border-t bg-muted/40 px-4 py-5">
+            <Button size="lg" class="h-12 w-full max-w-xs rounded-full text-[15px] shadow-sm" disabled={['drawing', 'mic', 'finishing'].includes(phase())} onClick={primary}>
+              <Show when={phase() === 'prep' && S.record}><Mic /></Show>
+              {label()}
+            </Button>
+            <p class="text-sm text-muted-foreground">{caption()}</p>
+          </div>
+        </Card>
       </section>
 
-      <Settings phase={phase()} notice={notice()} setNotice={setNotice} onPoolChange={reset} onVoice={setVoiceObj} />
+      <Settings phase={phase()} notify={notify} onPoolChange={reset} onVoice={setVoiceObj} />
     </main>
   );
 }

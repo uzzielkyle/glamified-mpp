@@ -1,22 +1,53 @@
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import * as store from '../lib/store';
-import * as voice from '../lib/speech';
-import { SECTIONS } from '../lib/questions';
+import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { ChevronDown, Play } from 'lucide-solid';
+import * as store from '~/lib/store';
+import * as voice from '~/lib/speech';
+import { SECTIONS } from '~/lib/questions';
+import { Button } from '~/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
+import { Separator } from '~/components/ui/separator';
+import { Slider, SliderFill, SliderThumb, SliderTrack } from '~/components/ui/slider';
+import { Switch, SwitchControl, SwitchLabel, SwitchThumb } from '~/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
+import OptionSelect from './OptionSelect';
 import type { Phase } from './Practice';
 
 const S = store.settings;
-const motionOK = typeof window !== 'undefined' && 'DeviceMotionEvent' in window && matchMedia('(pointer: coarse)').matches;
+const motionOK = 'DeviceMotionEvent' in window && matchMedia('(pointer: coarse)').matches;
+
+const RESEARCH = [
+  { value: '0', label: 'None' }, { value: '60', label: '1 min' }, { value: '120', label: '2 min' },
+  { value: '180', label: '3 min' }, { value: '300', label: '5 min' },
+];
+const ANSWER = [
+  { value: '30', label: '30 sec' }, { value: '45', label: '45 sec' }, { value: '60', label: '1 min' }, { value: '90', label: '1½ min' },
+];
+const SECTION_OPTIONS = [{ value: 'all', label: 'All sections' }, ...SECTIONS.map(s => ({ value: s, label: s }))];
+
+function Toggle(props: { label: string; description?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Switch class="flex items-center justify-between gap-4 py-1" checked={props.checked} disabled={props.disabled} onChange={props.onChange}>
+      <div class="grid gap-0.5">
+        <SwitchLabel class="text-sm font-medium">{props.label}</SwitchLabel>
+        <Show when={props.description}><span class="text-xs text-muted-foreground">{props.description}</span></Show>
+      </div>
+      <SwitchControl><SwitchThumb /></SwitchControl>
+    </Switch>
+  );
+}
+
+const FieldLabel = (p: { children: string }) => <span class="text-sm font-medium">{p.children}</span>;
 
 export default function Settings(props: {
   phase: Phase;
-  notice: string;
-  setNotice: (s: string) => void;
+  notify: (s: string, kind?: 'info' | 'error') => void;
   onPoolChange: () => void;
   onVoice: (v: SpeechSynthesisVoice | null) => void;
 }) {
   const [voices, setVoices] = createSignal<SpeechSynthesisVoice[]>([]);
-  const [voiceHint, setVoiceHint] = createSignal('');
   const [loaded, setLoaded] = createSignal(false);
+  const [voiceOpen, setVoiceOpen] = createSignal(false);
   const locked = () => props.phase !== 'ready';
   const chosen = () => voices().find(v => v.voiceURI === S.voice) ?? voices()[0] ?? null;
 
@@ -28,105 +59,113 @@ export default function Settings(props: {
   });
   createEffect(() => props.onVoice(chosen()));
 
-  const hint = () => voiceHint() || (!voice.supported
+  const voiceSummary = () => !voice.supported ? 'Not supported' : voices().length ? voice.voiceLabel(chosen()) : loaded() ? 'None installed' : 'Loading…';
+  const voiceHint = () => !voice.supported
     ? 'This browser can’t read aloud. Use Chrome, Edge or Safari.'
-    : !voices().length ? (loaded() ? 'This device has no English voice installed, so questions can’t be read aloud.' : '')
-    : voice.isGoodVoice(chosen()) ? ''
-    : 'This voice may sound robotic. In Chrome, natural “Google” voices appear when you’re online; offline, the device’s own voices are used.');
-
-  const rateLabel = () => Math.abs(S.rate - 1) < 0.01 ? 'Normal' : `${S.rate < 1 ? 'Slower' : 'Faster'} · ${S.rate.toFixed(2)}×`;
+    : loaded() && !voices().length ? 'This device has no English voice installed.'
+    : voices().length && !voice.isGoodVoice(chosen()) ? 'This voice may sound robotic. Chrome’s natural Google voices appear when you’re online.'
+    : '';
+  const voiceOptions = () => [
+    { value: 'auto', label: 'Best available' },
+    ...voices().map(v => ({ value: v.voiceURI, label: voice.voiceLabel(v), hint: v.lang })),
+  ];
+  const rateLabel = () => Math.abs(S.rate - 1) < 0.01 ? 'Normal' : `${S.rate.toFixed(2)}×`;
 
   async function testVoice() {
-    setVoiceHint('');
     const r = await voice.speak('Good evening, Jaja. Here is your question. What makes a person memorable after she leaves the stage?', { voice: chosen(), rate: S.rate });
-    if (r !== 'done' && r !== 'cancelled') setVoiceHint(r);
+    if (r !== 'done' && r !== 'cancelled') props.notify(r, 'error');
   }
 
-  async function toggleShake(e: Event & { currentTarget: HTMLInputElement }) {
-    const box = e.currentTarget;
-    if (!box.checked) { store.setSetting('shake', false); return; }
+  async function setShake(on: boolean) {
+    if (!on) { store.setSetting('shake', false); return; }
     try {
       const DME = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
       if (typeof DME.requestPermission === 'function' && await DME.requestPermission() !== 'granted') throw new Error();
       store.setSetting('shake', true);
-      props.setNotice('Give your phone a little shake to draw.');
+      props.notify('Give your phone a little shake to draw.');
     } catch {
-      box.checked = false;
-      props.setNotice('Motion access isn’t available. Tap the bowl instead.');
+      props.notify('Motion access isn’t available. Tap the bowl instead.', 'error');
     }
   }
 
   return (
-    <aside class="panel" aria-label="Practice settings">
-      <p class="kicker">Session setup</p>
-      <h2>Practice settings</h2>
-
-      <label class="field">Question section
-        <select value={S.section} disabled={locked()}
-          onChange={e => { store.setSetting('section', e.currentTarget.value); props.onPoolChange(); }}>
-          <option value="all">All sections</option>
-          <For each={SECTIONS}>{s => <option value={s}>{s}</option>}</For>
-        </select>
-      </label>
-
-      <fieldset class="field">
-        <legend>How the question arrives</legend>
-        <div class="segments">
-          <button type="button" aria-pressed={S.mode === 'read'} onClick={() => store.setSetting('mode', 'read')}>Read it</button>
-          <button type="button" aria-pressed={S.mode === 'listen'} onClick={() => store.setSetting('mode', 'listen')}>Hear it</button>
+    <Card class="rounded-xl lg:sticky lg:top-24">
+      <CardHeader class="pb-4">
+        <CardTitle class="font-serif text-xl font-medium">Practice settings</CardTitle>
+        <CardDescription>Saved on this device.</CardDescription>
+      </CardHeader>
+      <CardContent class="grid gap-5">
+        <div class="grid gap-2">
+          <FieldLabel>Question section</FieldLabel>
+          <OptionSelect options={SECTION_OPTIONS} value={S.section} disabled={locked()} label="Question section"
+            onChange={v => { store.setSetting('section', v); props.onPoolChange(); }} />
         </div>
-      </fieldset>
 
-      <div class="timing">
-        <label class="field">Research time
-          <select value={String(S.research)} disabled={locked()} onChange={e => store.setSetting('research', Number(e.currentTarget.value))}>
-            <option value="0">None</option><option value="60">1 min</option><option value="120">2 min</option>
-            <option value="180">3 min</option><option value="300">5 min</option>
-          </select>
-        </label>
-        <label class="field">Answer time
-          <select value={String(S.answer)} disabled={locked()} onChange={e => store.setSetting('answer', Number(e.currentTarget.value))}>
-            <option value="30">30 sec</option><option value="45">45 sec</option><option value="60">1 min</option><option value="90">1½ min</option>
-          </select>
-        </label>
-      </div>
+        <div class="grid gap-2">
+          <FieldLabel>How the question arrives</FieldLabel>
+          <ToggleGroup class="grid grid-cols-2 rounded-md border bg-muted/50 p-1" value={S.mode}
+            onChange={v => v && store.setSetting('mode', v as 'read' | 'listen')}>
+            <ToggleGroupItem value="read" class="h-8 data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-sm">Read it</ToggleGroupItem>
+            <ToggleGroupItem value="listen" class="h-8 data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-sm">Hear it</ToggleGroupItem>
+          </ToggleGroup>
+        </div>
 
-      <details class="voicebox">
-        <summary>
-          <span>Voice</span>
-          <span class="voicename">{!voice.supported ? 'Not supported' : voices().length ? voice.voiceLabel(chosen()) : loaded() ? 'None installed' : 'Loading voices…'}</span>
-        </summary>
-        <label class="field">Reader voice
-          <select value={voices().some(v => v.voiceURI === S.voice) ? S.voice : ''} onChange={e => store.setSetting('voice', e.currentTarget.value)}>
-            <option value="">Best available{voices()[0] ? ` (${voice.voiceLabel(voices()[0])})` : ''}</option>
-            <For each={voices()}>{v => <option value={v.voiceURI}>{voice.voiceLabel(v)} — {v.lang}</option>}</For>
-          </select>
-        </label>
-        <label class="field">Speed <span class="hint">{rateLabel()}</span>
-          <input type="range" min="0.8" max="1.15" step="0.05" value={S.rate} onInput={e => store.setSetting('rate', Number(e.currentTarget.value))} />
-        </label>
-        <label class="switch">Read it twice, like a host
-          <input type="checkbox" checked={S.repeat} onChange={e => store.setSetting('repeat', e.currentTarget.checked)} />
-        </label>
-        <button type="button" class="ghost small" onClick={testVoice} disabled={!voice.supported}>Test voice</button>
-        <Show when={hint()}><p class="hint">{hint()}</p></Show>
-      </details>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="grid gap-2">
+            <FieldLabel>Research</FieldLabel>
+            <OptionSelect options={RESEARCH} value={String(S.research)} disabled={locked()} label="Research time"
+              onChange={v => store.setSetting('research', Number(v))} />
+          </div>
+          <div class="grid gap-2">
+            <FieldLabel>Answer</FieldLabel>
+            <OptionSelect options={ANSWER} value={String(S.answer)} disabled={locked()} label="Answer time"
+              onChange={v => store.setSetting('answer', Number(v))} />
+          </div>
+        </div>
 
-      <div class="switches">
-        <label class="switch">Show keyword cues
-          <input type="checkbox" checked={S.keywords} onChange={e => store.setSetting('keywords', e.currentTarget.checked)} />
-        </label>
-        <label class="switch">Record my answers
-          <input type="checkbox" checked={S.record} disabled={!['ready', 'prep'].includes(props.phase)} onChange={e => store.setSetting('record', e.currentTarget.checked)} />
-        </label>
-        <Show when={motionOK}>
-          <label class="switch">Shake phone to draw
-            <input type="checkbox" checked={S.shake} onChange={toggleShake} />
-          </label>
+        <Separator />
+
+        <Collapsible open={voiceOpen()} onOpenChange={setVoiceOpen}>
+          <CollapsibleTrigger class="flex w-full items-center justify-between gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span class="text-sm font-medium">Voice</span>
+            <span class="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+              <span class="truncate">{voiceSummary()}</span>
+              <ChevronDown class="size-4 shrink-0 transition-transform" classList={{ 'rotate-180': voiceOpen() }} />
+            </span>
+          </CollapsibleTrigger>
+          <CollapsibleContent class="grid gap-4 pt-4">
+            <OptionSelect options={voiceOptions()} value={voices().some(v => v.voiceURI === S.voice) ? S.voice : 'auto'} label="Reader voice"
+              disabled={!voices().length} onChange={v => store.setSetting('voice', v === 'auto' ? '' : v)} />
+            <Slider minValue={0.8} maxValue={1.15} step={0.05} value={[S.rate]} onChange={v => store.setSetting('rate', v[0])} class="gap-3" getValueLabel={() => rateLabel()}>
+              <div class="flex w-full justify-between text-sm">
+                <span class="font-medium">Speed</span>
+                <span class="text-muted-foreground tabular-nums">{rateLabel()}</span>
+              </div>
+              <SliderTrack><SliderFill /><SliderThumb /></SliderTrack>
+            </Slider>
+            <Toggle label="Read it twice" description="Like a host repeating the question." checked={S.repeat} onChange={v => store.setSetting('repeat', v)} />
+            <Button variant="outline" size="sm" class="justify-self-start rounded-full" disabled={!voice.supported || !voices().length} onClick={testVoice}>
+              <Play /> Test voice
+            </Button>
+            <Show when={voiceHint()}><p class="text-xs text-muted-foreground">{voiceHint()}</p></Show>
+          </CollapsibleContent>
+        </Collapsible>
+
+        <Separator />
+
+        <div class="grid gap-3">
+          <Toggle label="Keyword cues" description="Hints shown under the question." checked={S.keywords} onChange={v => store.setSetting('keywords', v)} />
+          <Toggle label="Record my answers" description="Saved to History on this device." checked={S.record}
+            disabled={!['ready', 'prep'].includes(props.phase)} onChange={v => store.setSetting('record', v)} />
+          <Show when={motionOK}>
+            <Toggle label="Shake to draw" checked={S.shake} onChange={setShake} />
+          </Show>
+        </div>
+
+        <Show when={!store.storageOK}>
+          <p class="text-xs text-destructive">This browser isn’t saving changes, so they’ll last for this visit only.</p>
         </Show>
-      </div>
-
-      <p class="notice" role="status">{props.notice || (store.storageOK ? '' : 'This browser isn’t saving changes, so they’ll last for this visit only.')}</p>
-    </aside>
+      </CardContent>
+    </Card>
   );
 }

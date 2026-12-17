@@ -1,8 +1,17 @@
-import { createSignal, For, Match, onCleanup, Show, Switch } from 'solid-js';
-import Practice from './components/Practice';
-import History from './components/History';
-import Bank from './components/Bank';
-import { fileName, setRescueHandler, type Answer } from './lib/answers';
+import { createSignal, Match, onCleanup, Switch } from 'solid-js';
+import { Crown, Library, Monitor, Moon, Sun } from 'lucide-solid';
+import { toast } from 'solid-sonner';
+import Practice from '~/components/Practice';
+import History from '~/components/History';
+import Bank from '~/components/Bank';
+import { Button } from '~/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
+import { Toaster } from '~/components/ui/sonner';
+import { fileName, setRescueHandler, type Answer } from '~/lib/answers';
+import { setTheme, theme, type Theme } from '~/lib/theme';
+import { cn } from '~/lib/utils';
 
 type View = 'practice' | 'history';
 const viewFromHash = (): View => (location.hash === '#/history' ? 'history' : 'practice');
@@ -15,32 +24,61 @@ export default function App() {
 
   let bank!: { open: (section?: string) => void; isOpen: () => boolean };
 
-  // Recordings that couldn't be stored are offered as downloads instead.
-  const [rescued, setRescued] = createSignal<{ name: string; url: string }[]>([]);
+  // A recording that couldn't be stored is offered as a download instead.
   setRescueHandler((a: Answer) => {
-    if (a.blob) setRescued(r => [...r, { name: fileName(a), url: URL.createObjectURL(a.blob!) }]);
+    if (!a.blob) return;
+    const url = URL.createObjectURL(a.blob);
+    toast.error('Browser storage is full or blocked', {
+      description: 'Download this recording before closing the app.',
+      duration: Infinity,
+      action: { label: 'Download', onClick: () => Object.assign(document.createElement('a'), { href: url, download: fileName(a) }).click() },
+    });
   });
 
-  return (
-    <>
-      <header class="topbar">
-        <a class="brand" href="#/">
-          <span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 4l4.5 8L21 8l-2 11H5z" /></svg></span>
-          <span>Jaja’s <em>Practice Room</em></span>
-        </a>
-        <nav>
-          <a href="#/" aria-current={view() === 'practice' ? 'page' : undefined}>Practice</a>
-          <a href="#/history" aria-current={view() === 'history' ? 'page' : undefined}>History</a>
-          <button type="button" onClick={() => bank.open()}>Questions</button>
-        </nav>
-      </header>
+  const navLink = (to: View, label: string) => (
+    <a
+      href={to === 'history' ? '#/history' : '#/'}
+      aria-current={view() === to ? 'page' : undefined}
+      class={cn(
+        'rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
+        view() === to ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground',
+      )}
+    >{label}</a>
+  );
 
-      <Show when={rescued().length}>
-        <div class="rescue" role="alert">
-          Browser storage is full or blocked. Download these recordings before closing the app:
-          <For each={rescued()}>{r => <a class="link" href={r.url} download={r.name}>{r.name}</a>}</For>
+  const ThemeIcon = () => (theme() === 'dark' ? <Moon /> : theme() === 'light' ? <Sun /> : <Monitor />);
+
+  return (
+    <div class="min-h-dvh">
+      <header class="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+        <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <a href="#/" class="flex items-center gap-2.5">
+            <span class="grid size-9 place-items-center rounded-full border border-gold/50 bg-accent text-gold">
+              <Crown class="size-4" stroke-width={1.75} />
+            </span>
+            <span class="hidden font-serif text-lg tracking-tight sm:inline">Jaja’s <em class="text-gold">Practice Room</em></span>
+          </a>
+          <nav class="flex items-center gap-1">
+            {navLink('practice', 'Practice')}
+            {navLink('history', 'History')}
+            <Button variant="ghost" size="icon" class="rounded-full" aria-label="Question bank" title="Question bank" onClick={() => bank.open()}>
+              <Library />
+            </Button>
+            <DropdownMenu placement="bottom-end">
+              <DropdownMenuTrigger as={Button<'button'>} variant="ghost" size="icon" class="rounded-full" aria-label="Theme">
+                <ThemeIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent class="w-40">
+                <DropdownMenuRadioGroup value={theme()} onChange={v => setTheme(v as Theme)}>
+                  <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="system">Match device</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </nav>
         </div>
-      </Show>
+      </header>
 
       <Switch>
         <Match when={view() === 'practice'}><Practice openBank={s => bank.open(s)} bankOpen={() => bank.isOpen()} /></Match>
@@ -48,6 +86,7 @@ export default function App() {
       </Switch>
 
       <Bank ref={api => (bank = api)} />
-    </>
+      <Toaster position="bottom-center" theme={theme()} />
+    </div>
   );
 }
