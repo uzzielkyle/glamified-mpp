@@ -62,7 +62,7 @@ export default function History() {
 
   const Stat = (p: { value: number; label: string }) => (
     <div class="rounded-lg border bg-card px-4 py-3">
-      <div class="font-serif text-2xl lining-nums tabular-nums">{p.value}</div>
+      <div class="font-display text-2xl font-semibold lining-nums tabular-nums">{p.value}</div>
       <div class="text-xs text-muted-foreground">{p.label}</div>
     </div>
   );
@@ -70,7 +70,7 @@ export default function History() {
   return (
     <main class="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
       <p class="text-xs font-medium uppercase tracking-[0.2em] text-gold">Your progress</p>
-      <h1 class="mt-1.5 font-serif text-3xl tracking-tight sm:text-4xl">Answer history</h1>
+      <h1 class="mt-1.5 font-display text-3xl tracking-tight sm:text-4xl">Answer history</h1>
 
       <div class="mt-6 grid grid-cols-3 gap-3">
         <Stat value={stats().answers} label="Answers" />
@@ -96,7 +96,7 @@ export default function History() {
         <Show when={!answers.loading}>
           <Show when={all().length} fallback={
             <div class="mt-10 rounded-xl border border-dashed p-10 text-center">
-              <p class="font-serif text-lg">No answers yet</p>
+              <p class="font-display text-lg">No answers yet</p>
               <p class="mt-1 text-sm text-muted-foreground">Finish your first answer on the Practice page and it will appear here.</p>
               <Button<'a'> as="a" href="#/" size="sm" class="mt-4 rounded-full">Start practising</Button>
             </div>
@@ -144,7 +144,7 @@ function Entry(props: { a: Answer; onDelete: () => void }) {
         <Show when={props.a.seconds}><span aria-hidden="true">·</span><span>{fmtSeconds(props.a.seconds!)}</span></Show>
         <Show when={url}><Badge variant="secondary" class="ml-1 gap-1 rounded-full text-[10px]"><Mic class="size-3" /> Recorded</Badge></Show>
       </div>
-      <h3 class="mt-1.5 font-serif text-lg leading-snug">{props.a.question}</h3>
+      <h3 class="mt-1.5 font-question text-[1.35rem] font-medium leading-snug">{props.a.question}</h3>
       <Show when={url}><audio src={url} controls preload="metadata" class="mt-3 h-10 w-full" /></Show>
       <div class="mt-3 flex gap-1">
         <Show when={url}>

@@ -274,7 +274,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
       <section class="min-w-0">
         <div class="mb-5 sm:mb-6">
           <p class="text-xs font-medium uppercase tracking-[0.2em] text-gold">Pageant Q&amp;A practice</p>
-          <h1 class="mt-1.5 font-serif text-3xl tracking-tight sm:text-4xl">Draw a question. <em class="text-muted-foreground">Take the floor.</em></h1>
+          <h1 class="mt-1.5 font-display text-3xl tracking-tight sm:text-4xl">Draw a question. <em class="text-muted-foreground">Take the floor.</em></h1>
         </div>
 
         <CategoryPicker disabled={phase() !== 'ready'} onChange={reset} onManage={() => props.openBank(store.data.settings.picked?.[0])} />
@@ -314,7 +314,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
                   </Badge>
                 </div>
 
-                <h2 class="mt-4 text-balance font-serif text-[1.6rem] leading-snug tracking-tight sm:text-[2.1rem]">
+                <h2 class="mt-4 text-balance font-question text-[1.95rem] font-medium leading-[1.18] sm:text-[2.6rem]">
                   <For each={words()}>{w => (
                     <><span class={cn('question-word', w.at === nowWord() && 'now', nowWord() >= 0 && w.at < nowWord() && 'spoken')}>{w.w}</span>{' '}</>
                   )}</For>

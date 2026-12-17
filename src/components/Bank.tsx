@@ -76,7 +76,7 @@ export default function Bank(props: { ref: (api: { open: (section?: string) => v
     <Dialog open={open()} onOpenChange={setOpen}>
       <DialogContent class="flex max-h-[88dvh] w-[calc(100%-1.5rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-xl p-0">
         <DialogHeader class="border-b p-5 pr-12 text-left sm:p-6">
-          <DialogTitle class="font-serif text-2xl font-medium">Question bank</DialogTitle>
+          <DialogTitle class="font-display text-2xl font-medium">Question bank</DialogTitle>
           <DialogDescription>Organise categories, add your own questions, edit wording, or remove ones you don’t want drawn.</DialogDescription>
         </DialogHeader>
 
@@ -165,7 +165,7 @@ function Row(props: { q: Question; n: number }) {
 
   return (
     <li class="grid grid-cols-[1.75rem_1fr] gap-x-2 py-4">
-      <span class="pt-0.5 font-serif text-sm text-gold lining-nums tabular-nums">{props.n}</span>
+      <span class="pt-0.5 font-display text-sm text-gold lining-nums tabular-nums">{props.n}</span>
       <div class="min-w-0">
         <Show when={editing()} fallback={
           <p class="text-[15px] leading-relaxed">

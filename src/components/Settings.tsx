@@ -89,7 +89,7 @@ export default function Settings(props: {
   return (
     <Card class="rounded-xl lg:sticky lg:top-24">
       <CardHeader class="pb-4">
-        <CardTitle class="font-serif text-xl font-medium">Practice settings</CardTitle>
+        <CardTitle class="font-display text-xl font-medium">Practice settings</CardTitle>
         <CardDescription>Saved on this device.</CardDescription>
       </CardHeader>
       <CardContent class="grid gap-5">

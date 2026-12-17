@@ -57,7 +57,7 @@ export default function App() {
             <span class="grid size-9 place-items-center rounded-full border border-gold/50 bg-accent text-gold">
               <Crown class="size-4" stroke-width={1.75} />
             </span>
-            <span class="hidden font-serif text-lg tracking-tight sm:inline">Glamified <em class="text-gold">MPP</em></span>
+            <span class="hidden font-display text-lg tracking-tight sm:inline">Glamified <em class="text-gold">MPP</em></span>
           </a>
           <nav class="flex items-center gap-0.5 sm:gap-1">
             {navLink('practice', 'Practice')}

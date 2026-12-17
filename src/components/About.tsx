@@ -108,7 +108,7 @@ export default function About() {
   return (
     <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <p class="text-xs font-medium uppercase tracking-[0.2em] text-gold">System information</p>
-      <h1 class="mt-1.5 font-serif text-3xl tracking-tight sm:text-4xl">About this app</h1>
+      <h1 class="mt-1.5 font-display text-3xl tracking-tight sm:text-4xl">About this app</h1>
 
       <div class="mt-6 grid gap-4 md:grid-cols-6">
         {/* Hero */}
@@ -118,7 +118,7 @@ export default function About() {
             <span class="grid size-12 place-items-center rounded-full border border-gold/50 bg-accent text-gold">
               <Crown class="size-6" stroke-width={1.5} />
             </span>
-            <h2 class="mt-5 font-serif text-3xl tracking-tight sm:text-4xl">Glamified <em class="text-gold">MPP</em></h2>
+            <h2 class="mt-5 font-display text-3xl tracking-tight sm:text-4xl">Glamified <em class="text-gold">MPP</em></h2>
             <p class="mt-1 text-muted-foreground">Ms. Puerto Princesa Q&amp;A practice</p>
             <p class="mt-4 max-w-md text-sm leading-relaxed">
               Draw a question from the bowl, gather your thoughts, and answer against the clock, just like on pageant night.
@@ -134,7 +134,7 @@ export default function About() {
         {/* Developer */}
         <Tile class="flex flex-col md:col-span-2 md:row-span-2">
           <TileTitle><Sparkles class="size-3.5" /> Developer</TileTitle>
-          <h3 class="font-serif text-xl leading-tight">{DEVELOPER.name}</h3>
+          <h3 class="font-display text-xl leading-tight">{DEVELOPER.name}</h3>
           <p class="mt-1 text-sm font-medium text-gold">{DEVELOPER.title}</p>
           <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{DEVELOPER.tagline}</p>
           <div class="mt-auto grid gap-2 pt-6">
@@ -151,12 +151,12 @@ export default function About() {
         {/* Quick numbers */}
         <Tile class="md:col-span-2">
           <BookOpen class="size-5 text-gold" />
-          <div class="mt-3 font-serif text-4xl lining-nums tabular-nums">{store.questions().length}</div>
+          <div class="mt-3 font-display text-4xl font-semibold lining-nums tabular-nums">{store.questions().length}</div>
           <div class="text-sm text-muted-foreground">questions in the bank</div>
         </Tile>
         <Tile class="md:col-span-2">
           <FolderOpen class="size-5 text-gold" />
-          <div class="mt-3 font-serif text-4xl lining-nums tabular-nums">{store.categories().length}</div>
+          <div class="mt-3 font-display text-4xl font-semibold lining-nums tabular-nums">{store.categories().length}</div>
           <div class="text-sm text-muted-foreground">categories to choose from</div>
         </Tile>
 
@@ -177,7 +177,7 @@ export default function About() {
         {/* Privacy */}
         <Tile class="bg-accent/60 md:col-span-2">
           <TileTitle><ShieldCheck class="size-3.5" /> Privacy</TileTitle>
-          <p class="font-serif text-lg leading-snug">Everything stays on this device.</p>
+          <p class="font-display text-lg leading-snug">Everything stays on this device.</p>
           <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
             Your questions, answers and recordings are saved in this browser only. Nothing is uploaded, and there are no accounts or tracking.
           </p>
