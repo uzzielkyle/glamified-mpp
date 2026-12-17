@@ -11,6 +11,7 @@ const OLD_KEY = 'jaja-practice-v1';
 
 export interface Settings {
   picked: string[] | null;      // selected category ids; null = all categories
+  categoriesOpen: boolean;      // category picker expanded or minimized
   mode: 'read' | 'listen';
   voice: string;                // voiceURI, '' = best available
   rate: number;
@@ -37,7 +38,7 @@ interface Saved {
 
 const defaults = (): Saved => ({
   settings: {
-    picked: null, mode: 'read', voice: '', rate: 0.95, repeat: false,
+    picked: null, categoriesOpen: true, mode: 'read', voice: '', rate: 0.95, repeat: false,
     keywords: true, record: false, shake: false, research: 300, answer: 60,
   },
   customCategories: [], categoryNames: {}, hiddenCategories: [],
