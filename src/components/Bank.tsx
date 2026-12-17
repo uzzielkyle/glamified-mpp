@@ -1,34 +1,66 @@
 import { createSignal, For, Show } from 'solid-js';
-import { Pencil, Plus, RotateCcw, Trash2, Upload } from 'lucide-solid';
+import { FolderPlus, Pencil, Plus, RotateCcw, Trash2, Upload } from 'lucide-solid';
 import { toast } from 'solid-sonner';
 import * as store from '~/lib/store';
-import { SECTIONS, type Question } from '~/lib/questions';
+import type { Question } from '~/lib/questions';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog';
-import { TextField, TextFieldTextArea } from '~/components/ui/text-field';
+import { TextField, TextFieldInput, TextFieldTextArea } from '~/components/ui/text-field';
 import OptionSelect from './OptionSelect';
 
-const SECTION_OPTIONS = SECTIONS.map(s => ({ value: s, label: s }));
-
-/** Question bank: browse by section, add, import, edit, delete, restore. */
+/** Question bank: manage categories; browse, add, import, edit, delete and restore questions. */
 export default function Bank(props: { ref: (api: { open: (section?: string) => void; isOpen: () => boolean }) => void }) {
   let fileInput!: HTMLInputElement;
   const [open, setOpen] = createSignal(false);
-  const [section, setSection] = createSignal(SECTIONS[0]);
+  const [chosen, setChosen] = createSignal('');
   const [entry, setEntry] = createSignal('');
+  // Category editing: 'new' | 'rename' | null
+  const [catMode, setCatMode] = createSignal<'new' | 'rename' | null>(null);
+  const [catName, setCatName] = createSignal('');
+  const [armed, setArmed] = createSignal(false);
+
+  const first = () => store.categories()[0]?.id ?? '';
+  // Fall back to the first category if the chosen one was removed.
+  const section = () => (store.categories().some(c => c.id === chosen()) ? chosen() : first());
+  const current = () => store.categories().find(c => c.id === section());
 
   props.ref({
-    open(s) { setSection(s && SECTIONS.includes(s) ? s : SECTIONS[0]); setOpen(true); },
+    open(s) { setChosen(s && store.categories().some(c => c.id === s) ? s : first()); setCatMode(null); setOpen(true); },
     isOpen: open,
   });
 
   const items = () => store.questions().filter(q => q.section === section());
-  const deleted = () => store.deletedBuiltIns().length;
+  const deleted = () => store.deletedBuiltIns().filter(q => store.categories().some(c => c.id === q.section)).length;
+  const hidden = () => store.hiddenCategories().length;
+  const categoryOptions = () => store.categories().map(c => ({ value: c.id, label: c.name }));
+
+  function saveCategory() {
+    if (catMode() === 'new') {
+      const { id, error } = store.addCategory(catName());
+      if (error) { toast.error(error); return; }
+      setChosen(id!);
+      toast.success(`Category “${catName().trim()}” added. Add its first question below.`);
+    } else {
+      const error = store.renameCategory(section(), catName());
+      if (error) { toast.error(error); return; }
+      toast.success('Category renamed.');
+    }
+    setCatMode(null);
+  }
+
+  function removeCategory() {
+    const c = current();
+    if (!c) return;
+    if (!armed()) { setArmed(true); setTimeout(() => setArmed(false), 3000); return; }
+    setArmed(false);
+    store.deleteCategory(c.id);
+    toast(c.builtIn ? `“${c.name}” removed. You can restore it at the bottom of the bank.` : `“${c.name}” and its questions were deleted.`);
+  }
 
   function add(lines: string[]) {
     const n = store.addQuestions(lines, section());
-    if (n) toast.success(`${n} question${n === 1 ? '' : 's'} added to ${section()}.`);
+    if (n) toast.success(`${n} question${n === 1 ? '' : 's'} added to ${current()?.name}.`);
     else toast('Nothing new to add. Blank lines and duplicates are skipped.');
     return n;
   }
@@ -45,11 +77,35 @@ export default function Bank(props: { ref: (api: { open: (section?: string) => v
       <DialogContent class="flex max-h-[88dvh] w-[calc(100%-1.5rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-xl p-0">
         <DialogHeader class="border-b p-5 pr-12 text-left sm:p-6">
           <DialogTitle class="font-serif text-2xl font-medium">Question bank</DialogTitle>
-          <DialogDescription>Add your own, edit wording, or remove questions you don’t want drawn.</DialogDescription>
+          <DialogDescription>Organise categories, add your own questions, edit wording, or remove ones you don’t want drawn.</DialogDescription>
         </DialogHeader>
 
         <div class="grid gap-3 border-b bg-muted/30 p-5 sm:p-6">
-          <OptionSelect options={SECTION_OPTIONS} value={section()} label="Section" onChange={setSection} />
+          <Show when={store.categories().length} fallback={<p class="text-sm text-muted-foreground">No categories yet. Create one to start adding questions.</p>}>
+            <OptionSelect options={categoryOptions()} value={section()} label="Category" onChange={v => { setChosen(v); setCatMode(null); }} />
+          </Show>
+          <Show when={catMode()} fallback={
+            <div class="flex flex-wrap gap-1">
+              <Button variant="ghost" size="sm" class="h-8 rounded-full px-3 text-xs" onClick={() => { setCatName(''); setCatMode('new'); }}><FolderPlus class="!size-3.5" /> New category</Button>
+              <Show when={current()}>
+                <Button variant="ghost" size="sm" class="h-8 rounded-full px-3 text-xs" onClick={() => { setCatName(current()!.name); setCatMode('rename'); }}><Pencil class="!size-3.5" /> Rename</Button>
+                <Button variant="ghost" size="sm" class="h-8 rounded-full px-3 text-xs hover:text-destructive" classList={{ '!text-destructive': armed() }} onClick={removeCategory}>
+                  <Trash2 class="!size-3.5" /> {armed() ? (current()!.builtIn ? 'Tap again to remove' : 'Tap again: deletes its questions') : 'Remove category'}
+                </Button>
+              </Show>
+            </div>
+          }>
+            <div class="flex flex-wrap items-center gap-2">
+              <TextField value={catName()} onChange={setCatName} class="min-w-0 flex-1">
+                <TextFieldInput aria-label={catMode() === 'new' ? 'New category name' : 'Category name'} placeholder="Category name" class="h-9 bg-background"
+                  ref={(el: HTMLInputElement) => queueMicrotask(() => el.focus())}
+                  onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter') saveCategory(); if (e.key === 'Escape') { e.stopPropagation(); setCatMode(null); } }} />
+              </TextField>
+              <Button size="sm" class="h-9 rounded-full" onClick={saveCategory}>{catMode() === 'new' ? 'Create' : 'Save'}</Button>
+              <Button size="sm" variant="ghost" class="h-9 rounded-full" onClick={() => setCatMode(null)}>Cancel</Button>
+            </div>
+          </Show>
+          <Show when={current()}>
           <TextField value={entry()} onChange={setEntry}>
             <TextFieldTextArea rows={2} placeholder="Write a new question…" aria-label="New question" class="min-h-[64px] resize-none bg-background"
               onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && add([entry()])) setEntry(''); }} />
@@ -60,19 +116,27 @@ export default function Bank(props: { ref: (api: { open: (section?: string) => v
             <input type="file" ref={fileInput} accept=".txt,text/plain" hidden onChange={importFile} />
             <span class="text-xs text-muted-foreground">One question per line.</span>
           </div>
+          </Show>
         </div>
 
         <ol class="min-h-0 flex-1 divide-y overflow-y-auto px-5 sm:px-6">
-          <For each={items()} fallback={<li class="py-10 text-center text-sm text-muted-foreground">No questions in this section yet.</li>}>
+          <For each={items()} fallback={<li class="py-10 text-center text-sm text-muted-foreground">No questions in this category yet.</li>}>
             {(q, i) => <Row q={q} n={i() + 1} />}
           </For>
         </ol>
 
-        <Show when={deleted()}>
-          <div class="border-t p-4 sm:px-6">
-            <Button variant="ghost" size="sm" class="rounded-full" onClick={() => { store.restoreDeleted(); toast.success('Removed questions are back in the bank.'); }}>
-              <RotateCcw /> Restore {deleted()} removed built-in question{deleted() === 1 ? '' : 's'}
-            </Button>
+        <Show when={deleted() || hidden()}>
+          <div class="flex flex-wrap gap-1 border-t p-4 sm:px-6">
+            <Show when={hidden()}>
+              <Button variant="ghost" size="sm" class="rounded-full" onClick={() => { store.restoreCategories(); toast.success('Removed categories are back.'); }}>
+                <RotateCcw /> Restore {hidden()} removed categor{hidden() === 1 ? 'y' : 'ies'}
+              </Button>
+            </Show>
+            <Show when={deleted()}>
+              <Button variant="ghost" size="sm" class="rounded-full" onClick={() => { store.restoreDeleted(); toast.success('Removed questions are back in the bank.'); }}>
+                <RotateCcw /> Restore {deleted()} removed question{deleted() === 1 ? '' : 's'}
+              </Button>
+            </Show>
           </div>
         </Show>
       </DialogContent>

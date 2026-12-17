@@ -1,6 +1,6 @@
-# Jaja’s Practice Room
+# Glamified MPP
 
-Pageant Q&A practice that runs entirely offline. Draw a question from the bowl, think it through, then take the floor.
+Ms. Puerto Princesa Q&A practice that runs entirely offline. Draw a question from the bowl, think it through, then take the floor.
 
 Built with [Solid](https://www.solidjs.com/), [solid-ui](https://www.solid-ui.com/) (shadcn/ui for Solid, on Kobalte) and Tailwind CSS v4. Vite + TypeScript, installed as a PWA.
 
@@ -21,14 +21,15 @@ npm run preview    # test the production build at http://localhost:4173
 
 Upload the contents of `dist/` to any static host served over **HTTPS** (GitHub Pages, Netlify, Vercel, Cloudflare Pages). HTTPS is required for installing the app, offline mode and microphone recording.
 
-After the first visit, everything is cached: the app, fonts and all 120 questions work with no internet. Use the browser’s **Install app** / **Add to Home Screen** to put it on a laptop or phone.
+After the first visit, everything is cached: the app, fonts and all 225 questions in 15 categories work with no internet. Use the browser’s **Install app** / **Add to Home Screen** to put it on a laptop or phone.
 
 ## How it works
 
 | Area | File |
 | --- | --- |
-| Questions (stable IDs, sections, keyword cues) | `src/lib/questions.ts` |
-| Settings, question bank edits, migration from v1 | `src/lib/store.ts` |
+| Questions (stable IDs, categories, keyword cues) | `src/lib/questions.ts` |
+| Settings, categories, question bank edits, migrations | `src/lib/store.ts` |
+| About page (version, features, developer) | `src/components/About.tsx` |
 | Smart voice reader | `src/lib/speech.ts` |
 | Answer history + recording (IndexedDB) | `src/lib/answers.ts` |
 | Crystal bowl SVG and animations | `src/lib/bowl.ts` |
@@ -46,4 +47,11 @@ Components in `src/components/ui/` are copied from solid-ui's Solid 1.x release 
 
 **Data.** Settings and question-bank changes live in `localStorage`; answers and recordings live in IndexedDB. Both stay in the browser they were made in. Data from the first version of the app is migrated automatically.
 
-**Editing questions.** Change wording in the in-app *Questions* bank, or in `src/lib/questions.ts`. Never renumber or reuse an ID: history and “already drawn” tracking use them.
+**Editing questions and categories.** Add, rename or remove categories and questions in the in-app question bank, or edit `src/lib/questions.ts`. Never renumber or reuse an ID: history and “already drawn” tracking use them.
+
+## Developer
+
+Uzziel Kyle R. Ynciong · Software Solutions Developer
+Messenger: [m.me/uzzielkyle](https://m.me/uzzielkyle) · Email: uzzielynciong@gmail.com
+
+The version number shown in the app comes from `package.json`.

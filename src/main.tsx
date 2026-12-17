@@ -6,6 +6,7 @@ import '@fontsource/playfair-display/latin-500-italic.css';
 import '@fontsource/playfair-display/latin-700-italic.css';
 import './fonts.css';
 import './styles.css';
+import '~/lib/install';
 import App from './App';
 
 render(() => <App />, document.getElementById('root')!);

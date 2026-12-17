@@ -2,7 +2,6 @@ import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js';
 import { ChevronDown, Play } from 'lucide-solid';
 import * as store from '~/lib/store';
 import * as voice from '~/lib/speech';
-import { SECTIONS } from '~/lib/questions';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
@@ -23,7 +22,6 @@ const RESEARCH = [
 const ANSWER = [
   { value: '30', label: '30 sec' }, { value: '45', label: '45 sec' }, { value: '60', label: '1 min' }, { value: '90', label: '1½ min' },
 ];
-const SECTION_OPTIONS = [{ value: 'all', label: 'All sections' }, ...SECTIONS.map(s => ({ value: s, label: s }))];
 
 function Toggle(props: { label: string; description?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -72,7 +70,7 @@ export default function Settings(props: {
   const rateLabel = () => Math.abs(S.rate - 1) < 0.01 ? 'Normal' : `${S.rate.toFixed(2)}×`;
 
   async function testVoice() {
-    const r = await voice.speak('Good evening, Jaja. Here is your question. What makes a person memorable after she leaves the stage?', { voice: chosen(), rate: S.rate });
+    const r = await voice.speak('Good evening, candidate. Here is your question. What makes a person memorable after she leaves the stage?', { voice: chosen(), rate: S.rate });
     if (r !== 'done' && r !== 'cancelled') props.notify(r, 'error');
   }
 
@@ -95,12 +93,6 @@ export default function Settings(props: {
         <CardDescription>Saved on this device.</CardDescription>
       </CardHeader>
       <CardContent class="grid gap-5">
-        <div class="grid gap-2">
-          <FieldLabel>Question section</FieldLabel>
-          <OptionSelect options={SECTION_OPTIONS} value={S.section} disabled={locked()} label="Question section"
-            onChange={v => { store.setSetting('section', v); props.onPoolChange(); }} />
-        </div>
-
         <div class="grid gap-2">
           <FieldLabel>How the question arrives</FieldLabel>
           <ToggleGroup class="grid grid-cols-2 rounded-md border bg-muted/50 p-1" value={S.mode}

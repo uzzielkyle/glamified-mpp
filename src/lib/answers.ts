@@ -1,7 +1,7 @@
 // Answer history and microphone recording, stored in IndexedDB.
 // The database name is unchanged from the first version so old history stays.
 
-const DB_NAME = 'jaja-answers';
+const DB_NAME = 'jaja-answers';   // kept from v1 so existing history stays
 const STORE = 'clips';
 
 export interface Answer { id: string; qid?: string; question: string; section?: string; date: number; seconds?: number; blob?: Blob; language?: string }
@@ -51,7 +51,7 @@ export function fileName(answer: Answer) {
   const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
   const stamp = new Date(answer.date).toISOString().slice(0, 16).replace(/[T:]/g, '-');
   const slug = answer.question.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50);
-  return `Jaja-${stamp}-${slug}.${ext}`;
+  return `GlamifiedMPP-${stamp}-${slug}.${ext}`;
 }
 
 // ---- Recording -------------------------------------------------------------

@@ -13,6 +13,7 @@ import { Card } from '~/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip';
 import { cn } from '~/lib/utils';
 import Settings from './Settings';
+import CategoryPicker from './CategoryPicker';
 
 export type Phase = 'ready' | 'drawing' | 'narrating' | 'prep' | 'mic' | 'answer' | 'finishing';
 
@@ -41,7 +42,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
   let ticker = 0, round = 0, answerStarted = 0;
 
   // ---- Pool ----------------------------------------------------------------
-  const pool = createMemo(() => store.questions().filter(q => S.section === 'all' || q.section === S.section));
+  const pool = createMemo(() => store.questions().filter(q => store.isPicked(q.section)));
   const remaining = createMemo(() => { const used = new Set(store.data.used); return pool().filter(q => !used.has(q.id)); });
 
   // ---- Timer ---------------------------------------------------------------
@@ -103,7 +104,11 @@ export default function Practice(props: { openBank: (section?: string) => void; 
   async function draw() {
     if (phase() !== 'ready' || props.bankOpen()) return;
     const all = pool();
-    if (!all.length) { props.openBank(S.section); return; }
+    if (!all.length) {
+      if (store.pickedCount() === 0) notify('Pick at least one category first.', 'error');
+      else props.openBank(store.data.settings.picked?.[0]);
+      return;
+    }
     let options = remaining();
     if (!options.length) { store.refill(all.map(q => q.id)); options = all; }
     const q = options[Math.floor(Math.random() * options.length)];
@@ -135,7 +140,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     setPhase('mic');
     const q = current()!;
     try {
-      const ok = await startRecording({ qid: q.id, question: q.text, section: q.section }, () => id === round && phase() === 'mic');
+      const ok = await startRecording({ qid: q.id, question: q.text, section: store.categoryName(q.section) }, () => id === round && phase() === 'mic');
       if (ok) { setRecording(true); startPhase('answer'); }
     } catch {
       if (id !== round) return;
@@ -157,7 +162,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     if (isRecording()) message = await stopRecording();
     else if (answering && q) {
       message = await saveAnswer({
-        id: crypto.randomUUID(), qid: q.id, question: q.text, section: q.section,
+        id: crypto.randomUUID(), qid: q.id, question: q.text, section: store.categoryName(q.section),
         date: answerStarted, seconds: Math.round((Date.now() - answerStarted) / 1000),
       });
     }
@@ -197,7 +202,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
 
   // ---- Labels --------------------------------------------------------------
   const label = () => ({
-    ready: remaining().length ? 'Draw a question' : pool().length ? 'Refill & draw' : 'Add questions',
+    ready: remaining().length ? 'Draw a question' : pool().length ? 'Refill & draw' : store.pickedCount() ? 'Add questions' : 'Pick a category',
     drawing: 'Drawing…',
     narrating: 'Skip the reading',
     prep: 'Start my answer',
@@ -212,7 +217,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
     narrating: 'Listen closely, just like on stage.',
     prep: prepDone() ? 'Research time is up. Begin when you’re ready.' : 'Gather your thoughts, then take the floor.',
     mic: 'Allow the microphone to record your answer.',
-    answer: recording() ? 'Recording. The floor is yours, Jaja.' : 'The floor is yours, Jaja.',
+    answer: recording() ? 'Recording. The floor is yours, candidate.' : 'The floor is yours, candidate.',
     finishing: 'Saving on this device…',
   })[phase()];
 
@@ -272,6 +277,8 @@ export default function Practice(props: { openBank: (section?: string) => void; 
           <h1 class="mt-1.5 font-serif text-3xl tracking-tight sm:text-4xl">Draw a question. <em class="text-muted-foreground">Take the floor.</em></h1>
         </div>
 
+        <CategoryPicker disabled={phase() !== 'ready'} onChange={reset} onManage={() => props.openBank(store.data.settings.picked?.[0])} />
+
         <Card class="relative overflow-hidden rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_40px_-12px_rgb(60_40_20/0.18)]">
           {/* soft champagne light behind the bowl */}
           <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_45%,var(--accent),transparent_70%)] opacity-80" />
@@ -279,7 +286,6 @@ export default function Practice(props: { openBank: (section?: string) => void; 
           <div class="relative flex items-center justify-between border-b px-4 py-2.5 sm:px-5">
             <span class="text-sm text-muted-foreground">
               <span class="font-medium text-foreground tabular-nums">{remaining().length}</span> of {pool().length} slips left
-              <Show when={S.section !== 'all'}><span class="hidden sm:inline"> · {S.section}</span></Show>
             </span>
             <div class="flex items-center gap-0.5" role="group" aria-label="Round controls">
               <IconAction label="Skip to a new question" disabled={!inRound()} onClick={() => leave('skip')}><SkipForward class="size-4" /></IconAction>
@@ -300,7 +306,7 @@ export default function Practice(props: { openBank: (section?: string) => void; 
             <Show when={showCard()}>
               <div ref={cardEl} class="w-full max-w-2xl origin-top">
                 <div class="flex items-center justify-between gap-3">
-                  <span class="text-xs font-medium uppercase tracking-[0.18em] text-gold">{current()?.section}</span>
+                  <span class="text-xs font-medium uppercase tracking-[0.18em] text-gold">{store.categoryName(current()?.section ?? '')}</span>
                   <Badge variant={phase() === 'answer' || phase() === 'mic' ? 'default' : 'secondary'}
                     class={cn('gap-1.5 rounded-full font-medium', recording() && 'bg-destructive text-destructive-foreground')}>
                     <Show when={recording()}><span class="size-1.5 animate-pulse rounded-full bg-current" /></Show>

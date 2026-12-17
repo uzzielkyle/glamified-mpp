@@ -1,6 +1,6 @@
 // Practice settings and the question bank, kept in a Solid store and saved to
 // localStorage. Built-in questions are never copied into storage: only edits,
-// deletions and Jaja's own questions are saved, keyed by stable IDs.
+// deletions and the user's own questions are saved, keyed by stable IDs.
 
 import { createEffect, createMemo, createRoot } from 'solid-js';
 import { createStore, produce, unwrap } from 'solid-js/store';
@@ -10,7 +10,7 @@ const KEY = 'jqa-v2';
 const OLD_KEY = 'jaja-practice-v1';
 
 export interface Settings {
-  section: string;              // 'all' or a section name
+  picked: string[] | null;      // selected category ids; null = all categories
   mode: 'read' | 'listen';
   voice: string;                // voiceURI, '' = best available
   rate: number;
@@ -22,8 +22,13 @@ export interface Settings {
   answer: number;               // seconds
 }
 
+export interface Category { id: string; name: string; builtIn: boolean }
+
 interface Saved {
   settings: Settings;
+  customCategories: { id: string; name: string }[];
+  categoryNames: Record<string, string>;   // renamed built-in categories
+  hiddenCategories: string[];              // removed built-in categories
   overrides: Record<string, { text: string }>;
   deleted: string[];
   custom: Question[];
@@ -32,9 +37,10 @@ interface Saved {
 
 const defaults = (): Saved => ({
   settings: {
-    section: 'all', mode: 'read', voice: '', rate: 0.95, repeat: false,
+    picked: null, mode: 'read', voice: '', rate: 0.95, repeat: false,
     keywords: true, record: false, shake: false, research: 300, answer: 60,
   },
+  customCategories: [], categoryNames: {}, hiddenCategories: [],
   overrides: {}, deleted: [], custom: [], used: [],
 });
 
@@ -44,8 +50,18 @@ function load(): Saved {
   saved ||= migrateFromV1();
   const base = defaults();
   if (!saved || typeof saved !== 'object') return base;
+  const settings = { ...base.settings, ...saved.settings } as Settings & { section?: string };
+  // v2.0 stored a single section; v2.1 picks any number of categories.
+  if ('section' in settings) {
+    if (settings.section && settings.section !== 'all') settings.picked = [settings.section];
+    delete settings.section;
+  }
+  if (!Array.isArray(settings.picked)) settings.picked = null;
   return {
-    settings: { ...base.settings, ...saved.settings },
+    settings,
+    customCategories: Array.isArray(saved.customCategories) ? saved.customCategories.filter(c => c?.id && c.name) : [],
+    categoryNames: saved.categoryNames && typeof saved.categoryNames === 'object' ? saved.categoryNames : {},
+    hiddenCategories: Array.isArray(saved.hiddenCategories) ? saved.hiddenCategories : [],
     overrides: saved.overrides && typeof saved.overrides === 'object' ? saved.overrides : {},
     deleted: Array.isArray(saved.deleted) ? saved.deleted : [],
     custom: Array.isArray(saved.custom) ? saved.custom.filter(q => q?.id && q.text) : [],
@@ -63,7 +79,7 @@ function migrateFromV1(): Saved | null {
   out.settings.mode = old.mode === 'listen' ? 'listen' : 'read';
   out.settings.keywords = old.showKeywords !== false;
   out.settings.record = old.record === true;
-  if (SECTIONS.includes(old.topic)) out.settings.section = old.topic;
+  if (SECTIONS.includes(old.topic)) out.settings.picked = [old.topic];
 
   const idByText = new Map(BUILT_IN.map(q => [q.text, q.id]));
   const pool: unknown = old.pools?.en;
@@ -102,20 +118,87 @@ createRoot(() => {
   });
 });
 
+const normalize = (s: string) => s.trim().replace(/\s+/g, ' ');
+
+// ---- Categories ------------------------------------------------------------
+// Built-in categories use their original name as their id (questions refer to
+// it); custom ones get a generated id. Renames are stored separately.
+
+export const categories = createRoot(() => createMemo<Category[]>(() => {
+  const hidden = new Set(data.hiddenCategories);
+  return [
+    ...SECTIONS.filter(id => !hidden.has(id)).map(id => ({ id, name: data.categoryNames[id] || id, builtIn: true })),
+    ...data.customCategories.map(c => ({ id: c.id, name: c.name, builtIn: false })),
+  ];
+}));
+
+export const categoryName = (id: string) => categories().find(c => c.id === id)?.name ?? data.categoryNames[id] ?? id;
+export const hiddenCategories = () => data.hiddenCategories.map(id => ({ id, name: data.categoryNames[id] || id }));
+
+const nameTaken = (name: string, exceptId?: string) =>
+  categories().some(c => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase());
+
+export function addCategory(raw: string): { id?: string; error?: string } {
+  const name = normalize(raw);
+  if (!name) return { error: 'Give the category a name.' };
+  if (nameTaken(name)) return { error: 'There’s already a category with that name.' };
+  const id = 'cat-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  setData('customCategories', c => [...c, { id, name }]);
+  if (data.settings.picked) setData('settings', 'picked', p => [...(p ?? []), id]);
+  return { id };
+}
+
+export function renameCategory(id: string, raw: string): string {
+  const name = normalize(raw);
+  if (!name) return 'Give the category a name.';
+  if (nameTaken(name, id)) return 'There’s already a category with that name.';
+  const i = data.customCategories.findIndex(c => c.id === id);
+  if (i >= 0) setData('customCategories', i, 'name', name);
+  else setData('categoryNames', produce(n => { if (name === id) delete n[id]; else n[id] = name; }));
+  return '';
+}
+
+/** Built-in categories are hidden (restorable); custom ones are deleted with their questions. */
+export function deleteCategory(id: string) {
+  setData(produce(d => {
+    const i = d.customCategories.findIndex(c => c.id === id);
+    if (i >= 0) {
+      d.customCategories.splice(i, 1);
+      d.custom = d.custom.filter(q => q.section !== id);
+    } else if (!d.hiddenCategories.includes(id)) d.hiddenCategories.push(id);
+    if (d.settings.picked) d.settings.picked = d.settings.picked.filter(p => p !== id);
+  }));
+}
+
+export const restoreCategories = () => setData('hiddenCategories', []);
+
+// ---- Category picking (which categories feed the bowl) ----------------------
+
+export const isPicked = (id: string) => data.settings.picked === null || data.settings.picked.includes(id);
+export const pickedCount = () => categories().filter(c => isPicked(c.id)).length;
+export const pickAll = () => setData('settings', 'picked', null);
+export const pickNone = () => setData('settings', 'picked', []);
+export function togglePick(id: string) {
+  const all = categories().map(c => c.id);
+  const current = data.settings.picked ?? all;
+  const next = current.includes(id) ? current.filter(x => x !== id) : [...current, id];
+  setData('settings', 'picked', all.every(x => next.includes(x)) ? null : next);
+}
+
 /** Every active question: built-ins (with edits applied) plus custom ones. */
 export const questions = createRoot(() => createMemo<Question[]>(() => {
   const deleted = new Set(data.deleted);
-  const list = BUILT_IN.filter(q => !deleted.has(q.id)).map(q => {
+  const live = new Set(categories().map(c => c.id));
+  const list = BUILT_IN.filter(q => !deleted.has(q.id) && live.has(q.section)).map(q => {
     const o = data.overrides[q.id];
     return o ? { ...q, text: o.text, edited: true } : q;
   });
-  for (const q of data.custom) list.push({ ...unwrap(q), custom: true });
+  for (const q of data.custom) if (live.has(q.section)) list.push({ ...unwrap(q), custom: true });
   return list;
 }));
 
 export const deletedBuiltIns = () => { const d = new Set(data.deleted); return BUILT_IN.filter(q => d.has(q.id)); };
 
-const normalize = (s: string) => s.trim().replace(/\s+/g, ' ');
 const exists = (text: string, exceptId?: string) =>
   questions().some(q => q.id !== exceptId && q.text.toLowerCase() === text.toLowerCase());
 
