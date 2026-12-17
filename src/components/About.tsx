@@ -134,8 +134,7 @@ export default function About() {
         {/* Developer */}
         <Tile class="flex flex-col md:col-span-2 md:row-span-2">
           <TileTitle><Sparkles class="size-3.5" /> Developer</TileTitle>
-          <div class="grid size-16 place-items-center rounded-full bg-primary font-serif text-xl text-primary-foreground">UY</div>
-          <h3 class="mt-4 font-serif text-xl leading-tight">{DEVELOPER.name}</h3>
+          <h3 class="font-serif text-xl leading-tight">{DEVELOPER.name}</h3>
           <p class="mt-1 text-sm font-medium text-gold">{DEVELOPER.title}</p>
           <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{DEVELOPER.tagline}</p>
           <div class="mt-auto grid gap-2 pt-6">
